@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 from urllib.parse import unquote
 
-from pypsychonaut._transport import Transport, default_transport
+from pypsychonaut._transport import Transport, default_transport, is_missing
 from pypsychonaut.parse import parse_substance_index, parse_substance_list
 from pypsychonaut.slang import DRUG_SLANG
 from pypsychonaut.types import Effect, ErowidExperience, Reagent, ReagentColor, Substance, SubstanceReagents
@@ -153,7 +153,10 @@ def _t(transport: Optional[Transport]) -> Transport:
 
 
 def get_substance_list(*, transport: Optional[Transport] = None) -> List[str]:
-    return parse_substance_list(_t(transport).get_html(SUMMARY_INDEX))
+    names = parse_substance_list(_t(transport).get_html(SUMMARY_INDEX))
+    if not names:
+        raise RuntimeError("Summary_index has no substance: the page was not read")
+    return names
 
 
 def get_substance_index(*, transport: Optional[Transport] = None) -> Dict[str, Any]:
@@ -245,18 +248,27 @@ def list_wiki_pages(timeout: float = 30.0) -> List[str]:
 
 
 def fetch_page_text(title: str, *, transport: Optional[Transport] = None) -> str:
-    """Fetch the rendered text of a wiki page via MediaWiki action=parse."""
+    """Fetch the rendered text of a wiki page via MediaWiki action=parse.
+
+    A page that does not exist gives ``""``; a failed request raises.
+    """
     session = _t(transport).session
     url = ("https://psychonautwiki.org/w/api.php?action=parse&prop=text&format=json"
            f"&page={title.replace(' ', '%20')}")
     r = session.get(url, timeout=30,
                     headers={"User-Agent": "tgbot/1.0 (research; harm-reduction dataset)"})
-    if r.status_code >= 400:
-        return ""
     try:
-        return _clean_html_text(r.json()["parse"]["text"]["*"])
-    except (KeyError, ValueError, TypeError):
-        return ""
+        r.raise_for_status()
+    except Exception as exc:
+        if is_missing(exc):
+            return ""
+        raise
+    data = r.json()
+    if "parse" not in data:
+        if data.get("error", {}).get("code") == "missingtitle":
+            return ""
+        raise RuntimeError(f"no text for {title!r}: {data.get('error')}")
+    return _clean_html_text(data["parse"]["text"]["*"])
 
 
 def _clean_html_text(html: str) -> str:

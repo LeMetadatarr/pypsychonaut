@@ -106,8 +106,8 @@ module-level functions (`get_substance_list`, `get_substance_index`,
 
 `fetch_page_text(title, *, transport=None)` fetches the rendered text of any
 PsychonautWiki page via the MediaWiki `action=parse` API. The HTML is cleaned
-(scripts, styles, superscripts stripped). Returns the plain text or `""` on
-failure. Useful for building a full-wiki corpus for RAG.
+(scripts, styles, superscripts stripped). Returns the plain text, or `""` for a
+page that does not exist. A failed request raises. Useful for building a full-wiki corpus for RAG.
 
 ---
 [← Quickstart](quickstart.md) · [Home](../README.md) · [Advanced →](advanced.md)

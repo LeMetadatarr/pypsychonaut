@@ -30,7 +30,7 @@ from urllib.parse import unquote, urlencode
 import time as _time
 
 from pypsychonaut._jsonl import mend_last_line
-from pypsychonaut._transport import Transport, default_transport
+from pypsychonaut._transport import CrawlIncomplete, Transport, default_transport, is_missing
 
 EFFECT_INDEX_URL = "/wiki/Subjective_effect_index"
 MW_API = "https://psychonautwiki.org/w/api.php"
@@ -92,30 +92,30 @@ def _discover_effect_slugs(transport: Transport) -> List[str]:
 
 
 def _parse_effect_page(slug: str, transport: Transport) -> Optional[dict]:
-    """Fetch and parse a single effect wiki page."""
+    """Fetch and parse a single effect wiki page; ``None`` if it is gone."""
     from bs4 import BeautifulSoup
 
     title = unquote(slug).replace("_", " ")
-    # Get wikitext
-    try:
-        data = _mw_api(transport, action="parse", page=slug, prop="wikitext|categories")
-        wikitext = data.get("parse", {}).get("wikitext", {}).get("*", "")
-        cats_raw = data.get("parse", {}).get("categories", [])
-        categories = [c.get("*", "") for c in cats_raw if c.get("*")]
-    except Exception:
-        wikitext = ""
-        categories = []
-
     # Get rendered HTML for structured extraction
     try:
         html = _get_html(f"/wiki/{slug}", transport)
-    except Exception:
-        return None
+    except Exception as exc:
+        if is_missing(exc):
+            return None
+        raise
+
+    # Get wikitext
+    data = _mw_api(transport, action="parse", page=unquote(slug), prop="wikitext|categories")
+    if "parse" not in data and data.get("error", {}).get("code") != "missingtitle":
+        raise RuntimeError(f"no wikitext for {slug}: {data.get('error')}")
+    wikitext = data.get("parse", {}).get("wikitext", {}).get("*", "")
+    cats_raw = data.get("parse", {}).get("categories", [])
+    categories = [c.get("*", "") for c in cats_raw if c.get("*")]
 
     soup = BeautifulSoup(html, "html.parser")
     content = soup.select_one("#mw-content-text")
     if not content:
-        return None
+        raise RuntimeError(f"/wiki/{slug} is not a wiki page")
 
     # Page categories from sidebar
     cat_sidebar = [a.get_text(strip=True) for a in soup.select("#catlinks a")
@@ -194,7 +194,11 @@ def _parse_effect_page(slug: str, transport: Transport) -> Optional[dict]:
 
 def iter_effects(*, seen: Optional[Set[str]] = None,
                  transport: Optional[Transport] = None) -> Iterator[dict]:
-    """Yield one dict per effect page from PsychonautWiki."""
+    """Yield one dict per effect page from PsychonautWiki.
+
+    Raises:
+        CrawlIncomplete: after the last page, when a request failed.
+    """
     t = transport or default_transport()
     if seen is None:
         seen = set()
@@ -202,13 +206,23 @@ def iter_effects(*, seen: Optional[Set[str]] = None,
     slugs = _discover_effect_slugs(t)
     print(f"[pw_effects] discovered {len(slugs)} effect slugs")
 
+    failed: List[str] = []
+    error: Optional[Exception] = None
     for slug in slugs:
         if slug in seen:
             continue
         seen.add(slug)
-        row = _parse_effect_page(slug, t)
+        try:
+            row = _parse_effect_page(slug, t)
+        except Exception as exc:
+            print(f"[pw_effects] {slug} failed: {exc}")
+            failed.append(slug)
+            error = exc
+            continue
         if row:
             yield row
+    if failed:
+        raise CrawlIncomplete(failed, error)
 
 
 def export_jsonl(path: str, *, delay: float = 1.5,

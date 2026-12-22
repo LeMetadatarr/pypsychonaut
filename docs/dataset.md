@@ -125,7 +125,10 @@ print(dataset.build_corpus("corpus", limit=5, delay=1.0))
 ```
 
 The dump reuses one `Transport`, sleeps `delay` seconds between substances,
-and skips files already written. You can kill and resume it freely.
+and skips files already written. You can kill and resume it freely. The summary
+lists in `failed` the names whose request failed; a later run asks for them
+again. The experience and effect exporters raise `CrawlIncomplete` at the end
+when a request failed, with the names in `.failed`.
 
 See `examples/04_build_corpus.py` for a runnable version.
 

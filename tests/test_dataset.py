@@ -62,7 +62,7 @@ def test_build_corpus_sample(tmp_path, monkeypatch):
     summary = dataset.build_corpus(str(tmp_path),
                                    names=["LSD", "MDMA", "Ketamine"],
                                    delay=0)
-    assert summary == {"written": 3, "skipped": 0, "missing": 0, "total": 3}
+    assert summary == {"written": 3, "skipped": 0, "missing": 0, "failed": [], "total": 3}
     assert len(list(tmp_path.glob("*.md"))) == 3
     # re-run is fully skipped
     summary2 = dataset.build_corpus(str(tmp_path),

@@ -43,6 +43,24 @@ ENV_PREFIX = "PYPSYCHONAUT"
 _VALID_MODES = {"requests", "curl_cffi", "wayback", "flaresolverr"}
 
 
+class CrawlIncomplete(RuntimeError):
+    """Some requests of a crawl failed. ``failed`` names them.
+
+    What the crawl fetched is kept. A later run asks for the failed ones again.
+    """
+
+    def __init__(self, failed, error: Exception) -> None:
+        super().__init__(f"{len(failed)} requests failed ({', '.join(failed[:10])}); "
+                         f"last error: {error}")
+        self.failed = list(failed)
+        self.error = error
+
+
+def is_missing(error: Exception) -> bool:
+    """Whether the error says that the page does not exist."""
+    return getattr(getattr(error, "response", None), "status_code", None) == 404
+
+
 class Transport:
     """Resolves *how* PsychonautWiki is fetched, from explicit kwargs with
     environment fallbacks. Wraps a single :class:`CloudflareSession`.
@@ -129,7 +147,9 @@ class Transport:
         body = r.json()
         if body.get("errors"):
             raise RuntimeError(f"GraphQL errors: {body['errors']}")
-        return body.get("data") or {}
+        if not isinstance(body.get("data"), dict):
+            raise RuntimeError("GraphQL answer without data")
+        return body["data"]
 
 
 _DEFAULT_TRANSPORT: Optional[Transport] = None
