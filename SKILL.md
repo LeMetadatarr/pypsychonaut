@@ -52,7 +52,7 @@ for category, entries in list(index.items())[:2]:
 
 ### `search_psychonaut_wiki(substance: str, *, resolve_name: bool = True) -> List[Substance]`
 
-Queries the PsychonautWiki GraphQL API (`api.psychonautwiki.org`) for structured data on a substance. When `resolve_name=True` (default), free-text and slang are normalised first (e.g. `"ecstasy"` → `"MDMA"`).
+Queries the PsychonautWiki GraphQL API (`api.psychonautwiki.org`) for structured data on a substance. When `resolve_name=True` (default), the text must name exactly one substance (e.g. `"ecstasy"` → `"MDMA"`). The result has `.status`, `.query` (the name that was looked up), `.word` (the word that led to it) and `.candidates`. **Tell the user which substance was looked up and from which word.** When `.status` is `"ambiguous"` or `"none"`, nothing was looked up: ask which substance is meant. An empty result never means that something is safe.
 
 ```python
 import pypsychonaut as pw
@@ -89,14 +89,15 @@ Each `Roa` carries:
 
 ### `extract_substance_name(sentence: str) -> str | False`
 
-Resolves a free-text phrase to a canonical substance name using a built-in slang lexicon plus the live substance list. Returns the canonical name or `False` when nothing matches.
+Resolves a free-text phrase to a canonical substance name using a built-in slang lexicon plus the live substance list. Returns the canonical name, or `False` when the text names no substance or more than one. `match_substance` gives the same answer with its status and candidates. Numbers and units name nothing; a single letter such as `"k"` is ambiguous.
 
 ```python
 import pypsychonaut as pw
 
 pw.extract_substance_name("took some acid last night")  # 'LSD'
 pw.extract_substance_name("molly makes me happy")       # 'MDMA'
-pw.extract_substance_name("cup of coffee")              # False
+pw.extract_substance_name("1 g")                        # False
+pw.match_substance("acid and molly").candidates         # ('LSD', 'MDMA')
 ```
 
 **Use before `search_psychonaut_wiki`** when input comes from free speech or casual text.

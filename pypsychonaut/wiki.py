@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+import re
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
 from pypsychonaut._transport import Transport, default_transport
@@ -160,44 +162,127 @@ def get_substance_index(*, transport: Optional[Transport] = None) -> Dict[str, A
     return parse_substance_index(_t(transport).get_html(SUMMARY_INDEX))
 
 
+# A number, a unit or a count of something: none of them names a substance.
+_QUANTITY = re.compile(r"(?:\d+(?:[.,]\d+)?)?\s*(?:mg|g|ug|µg|μg|mcg|ml|l|k|x)?")
+
+
+@dataclass(frozen=True)
+class SubstanceMatch:
+    """What a text names.
+
+    ``status`` is ``"match"``, ``"ambiguous"`` or ``"none"``. Only a match has
+    a ``name``, and ``word`` is the part of the text that led to it.
+    ``candidates`` holds the substances of an ambiguous text.
+    """
+
+    status: str
+    name: Optional[str] = None
+    word: Optional[str] = None
+    candidates: Tuple[str, ...] = ()
+
+
+class SearchResults(List[Substance]):
+    """The substances of a search, with what was looked up.
+
+    ``status`` is that of :class:`SubstanceMatch`, or ``"unresolved"`` when the
+    text went to the API as it is. ``query`` is what was looked up, or ``None``
+    when nothing was. ``word`` led to ``query``. An empty result says nothing
+    about a risk.
+    """
+
+    def __init__(self, substances=(), *, status: str, query: Optional[str] = None,
+                 word: Optional[str] = None, candidates: Tuple[str, ...] = ()) -> None:
+        super().__init__(substances)
+        self.status = status
+        self.query = query
+        self.word = word
+        self.candidates = candidates
+
+
+def _plain(text: str) -> str:
+    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text.lower())
+    return text.replace("\u2019", "'")
+
+
+def match_substance(sentence: str, *,
+                    substance_list: Optional[List[str]] = None,
+                    transport: Optional[Transport] = None) -> SubstanceMatch:
+    """Find the substance that a text names, by its name or by a slang word.
+
+    Names match as whole words. A longer match beats a shorter one inside it,
+    and a substance name beats slang for the same words. Two substances in one
+    text are ambiguous. A key of one letter counts only as the whole text, and
+    is ambiguous.
+    """
+    if substance_list is None:
+        substance_list = get_substance_list(transport=transport)
+    text = _plain(sentence)
+    listed = {_plain(name): name for name in substance_list}
+
+    def shown(canonical: str) -> str:
+        return listed.get(canonical, canonical)
+
+    alone = text.strip(" \t\n.,;:!?\"'()")
+    if len(alone) == 1 and alone in DRUG_SLANG:
+        return SubstanceMatch("ambiguous", word=alone,
+                              candidates=(shown(DRUG_SLANG[alone]),))
+
+    names = {**DRUG_SLANG, **{key: key for key in listed}}  # a name beats slang
+    hits = []
+    for key, canonical in names.items():
+        if len(key) < 2 or _QUANTITY.fullmatch(key) or key not in text:
+            continue
+        # a hyphen or a number with a comma continues a word
+        pattern = rf"(?<![\w-])(?<!\d[.,]){re.escape(key)}(?![\w-])(?![.,]\d)"
+        hits += [(m.start(), m.end(), canonical) for m in re.finditer(pattern, text)]
+
+    kept: List[Tuple[int, int, str]] = []
+    for start, end, canonical in sorted(hits, key=lambda h: (h[0] - h[1], h[0])):
+        if all(end <= s or start >= e for s, e, _ in kept):
+            kept.append((start, end, canonical))
+    kept.sort()
+    found = tuple(dict.fromkeys(shown(canonical) for _, _, canonical in kept))
+    if not found:
+        return SubstanceMatch("none")
+    if len(found) > 1:
+        return SubstanceMatch("ambiguous", candidates=found)
+    start, end, _ = kept[0]
+    return SubstanceMatch("match", name=found[0], word=text[start:end])
+
+
 def extract_substance_name(sentence: str, *,
                            substance_list: Optional[List[str]] = None,
                            transport: Optional[Transport] = None):
-    if substance_list is None:
-        substance_list = get_substance_list(transport=transport)
-    words = sentence.lower().split(" ")
-    found: Any = False
-    for slang, canonical in DRUG_SLANG.items():
-        slang = slang.lower()
-        canonical = canonical.strip()
-        for word in words:
-            if slang == word:
-                found = canonical
-                break
-    for substance in substance_list:
-        sub = substance.lower()
-        for word in words:
-            if sub == word:
-                found = sub
-                break
-    if found:
-        lowered = [s.lower() for s in substance_list]
-        if found.lower() in lowered:
-            found = substance_list[lowered.index(found.lower())]
-    return found
+    """The one substance that a text names, or ``False``.
+
+    ``False`` also stands for an ambiguous text: see :func:`match_substance`.
+    """
+    found = match_substance(sentence, substance_list=substance_list,
+                            transport=transport)
+    return found.name or False
 
 
 def search_psychonaut_wiki(substance: str, *,
                            resolve_name: bool = True,
-                           transport: Optional[Transport] = None) -> List[Substance]:
+                           substance_list: Optional[List[str]] = None,
+                           transport: Optional[Transport] = None) -> SearchResults:
+    """The data of the substance that a text names.
+
+    With ``resolve_name``, a text without exactly one match asks the API for
+    nothing and gives an empty result.
+    """
     t = _t(transport)
-    query_term = substance
+    found = SubstanceMatch("unresolved", name=substance, word=substance)
     if resolve_name:
-        resolved = extract_substance_name(substance, transport=t)
-        if resolved:
-            query_term = resolved
-    data = t.graphql(SUBSTANCE_QUERY, {"query": query_term})
-    return [Substance.from_graphql(node) for node in (data.get("substances") or [])]
+        found = match_substance(substance, substance_list=substance_list,
+                                transport=t)
+    nodes = []
+    if found.name is not None:
+        data = t.graphql(SUBSTANCE_QUERY, {"query": found.name})
+        nodes = data.get("substances") or []
+    return SearchResults((Substance.from_graphql(node) for node in nodes),
+                         status=found.status, query=found.name, word=found.word,
+                         candidates=found.candidates)
 
 
 def query_effects(substance: str, *,
@@ -304,9 +389,14 @@ class PsychonautWiki:
         return extract_substance_name(sentence, substance_list=self.substance_list,
                                       transport=self.transport)
 
-    def search(self, substance: str, *, resolve_name: bool = True) -> List[Substance]:
-        return search_psychonaut_wiki(substance, resolve_name=resolve_name,
-                                      transport=self.transport)
+    def match_substance(self, sentence: str) -> SubstanceMatch:
+        return match_substance(sentence, substance_list=self.substance_list,
+                               transport=self.transport)
+
+    def search(self, substance: str, *, resolve_name: bool = True) -> SearchResults:
+        return search_psychonaut_wiki(
+            substance, resolve_name=resolve_name, transport=self.transport,
+            substance_list=self.substance_list if resolve_name else None)
 
     def query_effects(self, substance: str) -> List[Effect]:
         return query_effects(substance, transport=self.transport)
