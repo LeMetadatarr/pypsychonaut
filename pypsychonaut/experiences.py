@@ -26,7 +26,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Set
+from typing import Any, Dict, Iterator, List, Optional, Set
 from urllib.parse import unquote
 
 import time as _time
@@ -95,25 +95,29 @@ def _row_from_gql(node: dict, substance: str) -> dict:
     }
 
 
-def _report_key(row: dict) -> Optional[str]:
+def _digest(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def _report_key(row: dict) -> str:
     """Key of a GraphQL report row: its Erowid id, or a hash of its own content.
 
-    ``None`` when the row has no id, title, author or text. The key uses only
-    values that the row stores, so a saved row and a fetched one give the same
-    key. It leaves out the views, because their number changes. One report can
-    come back for several substances, so the substance counts only when there is
-    no text to tell two reports apart.
+    A row with no id, title, author or text is known by a hash of the whole
+    row (``row:...``). The key uses only values that the row stores, so a saved
+    row and a fetched one give the same key. For a report with content it leaves
+    out the views, because their number changes. One report can come back for
+    several substances, so the substance counts only when there is no text to
+    tell two reports apart.
     """
     if row.get("erowid_id"):
         return f"erowid:{row['erowid_id']}"
     if not any(row.get(k) for k in ("title", "author", "body")):
-        return None
+        return "row:" + _digest(row)
     content = [row.get(k) for k in
                ("title", "author", "body", "year", "gender", "age", "dose_info")]
     if not row.get("body"):
         content.append(row.get("substance"))
-    return "content:" + hashlib.sha256(
-        json.dumps(content, sort_keys=True).encode()).hexdigest()
+    return "content:" + _digest(content)
 
 
 def _get_substance_list(t: Transport) -> List[str]:
@@ -150,13 +154,12 @@ def iter_graphql_experiences(*, seen_ids: Optional[Set[str]] = None,
             for node in reports:
                 row = _row_from_gql(node, substance)
                 key = _report_key(row)
-                if key is None:
-                    print(f"[pw_exp_gql] substance={substance}: kept a report with no id, "
-                          "title, author or text; a resumed crawl writes it again")
-                elif key in seen_ids:
+                if key in seen_ids:
                     continue
-                else:
-                    seen_ids.add(key)
+                seen_ids.add(key)
+                if key.startswith("row:"):
+                    print(f"[pw_exp_gql] substance={substance}: kept a report with no id, "
+                          "title, author or text")
                 yield row
                 total += 1
                 if limit and total >= limit:
@@ -305,9 +308,7 @@ def export_jsonl(path: str, *, strategy: str = "both", delay: float = 1.5,
                 try:
                     row = json.loads(line)
                     if row.get("source") == "graphql_erowid":
-                        key = _report_key(row)
-                        if key:
-                            seen_reports.add(key)
+                        seen_reports.add(_report_key(row))
                     elif row.get("url"):
                         seen_urls.add(row["url"].replace(BASE, ""))
                 except Exception:

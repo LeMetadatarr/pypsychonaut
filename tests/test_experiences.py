@@ -78,6 +78,9 @@ def test_resume_on_a_file_of_an_older_crawl(crawl):
     assert crawl({"LSD": [_node("a", "text"), _node("b", "text")]}) == ["a", "b"]
 
 
-def test_reports_with_nothing_to_build_a_key_from_are_kept_and_logged(crawl, capsys):
-    assert crawl({"LSD": [_node(year=2001), _node(year=2002)]}) == ["", ""]
+def test_reports_with_no_content_are_kept_once_and_logged(crawl, capsys):
+    site = {"LSD": [_node(year=2001), _node(year=2002), _node(year=2002)]}
+    assert crawl(site) == ["", ""]
     assert capsys.readouterr().out.count("kept a report with no id") == 2
+    for _ in range(3):
+        assert crawl(site) == ["", ""]
