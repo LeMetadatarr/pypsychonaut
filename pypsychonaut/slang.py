@@ -86,7 +86,6 @@ DRUG_SLANG: Dict[str, str] = {
     'molly': 'mdma',
     'ludes': 'methaqualone',
     'golden eagle': '4-mta',
-    '4-mma': 'pmma',
     'o-dms': '5-meo-amt',
     'liquor': 'alcohol',
     'mephedrone': '4-methylmethcathinone',

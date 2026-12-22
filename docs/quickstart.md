@@ -33,7 +33,10 @@ pw.search_psychonaut_wiki("ecstasy")                      # resolves to MDMA
 ```
 
 `search_psychonaut_wiki` matches the whole query: a name or a slang word, with
-an optional amount such as `"2 g of"`. A sentence gives no match, asks the API
+an optional amount such as `"2 g of"`. When the number can also be part of a
+name, as in `"2C-T 7 pills"`, the status is `ambiguous`. A slang word takes no
+amount in litres or kilograms. `search` drops an answer for another substance
+than the one asked for, and the status is `no_match`. A sentence gives no match, asks the API
 for nothing and returns an empty result; read `status` and `candidates`. An
 empty result never means that something is safe. `query` and `word` say what
 was looked up and why.

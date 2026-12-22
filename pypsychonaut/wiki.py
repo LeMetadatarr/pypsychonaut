@@ -165,12 +165,14 @@ def get_substance_index(*, transport: Optional[Transport] = None) -> Dict[str, A
 
 # The only words that are taken from the start or the end of a query: an amount.
 _AMOUNT = (
-    r"(?:\d+(?:[.,/]\d+)?|half an?|half|an?|one|two|three)\s*"
-    r"(?:mg|g|ug|µg|μg|mcg|kg|ml|l|milligrams?|micrograms?|grams?|tabs?|pills?"
+    r"(?P<number>\d+(?:[.,/]\d+)?|half an?|half|an?|one|two|three)\s*"
+    r"(?P<unit>mg|g|ug|µg|μg|mcg|kg|ml|l|milligrams?|micrograms?|grams?|tabs?|pills?"
     r"|lines?|hits?|capsules?|caps?|doses?|drops?|puffs?|points?|blotters?|bumps?)"
 )
 _LEADING_AMOUNT = re.compile(rf"^{_AMOUNT}(?:\s+of)?\s+")
 _TRAILING_AMOUNT = re.compile(rf"[\s,]+{_AMOUNT}$")
+# no dose is this large, so with a slang word they mean something else
+_BULK_UNITS = frozenset({"kg", "l"})
 _GREEK = {"α": "alpha", "β": "beta"}
 
 
@@ -248,6 +250,10 @@ def _look_up(text: str, names: Dict[str, Tuple[str, ...]]) -> Tuple[str, ...]:
     return found
 
 
+def _same_name(one: str, other: str) -> bool:
+    return _key(one).replace("-", "") == _key(other).replace("-", "")
+
+
 def match_substance(sentence: str, *,
                     substance_list: Optional[List[str]] = None,
                     transport: Optional[Transport] = None) -> SubstanceMatch:
@@ -263,13 +269,26 @@ def match_substance(sentence: str, *,
     names = _names(substance_list)
     text = _plain(sentence)
 
+    listed = {_key(name): (name,) for name in substance_list}
+
     word, found = text, _look_up(text, names)
-    for amount in (_LEADING_AMOUNT, _TRAILING_AMOUNT):
+    for pattern in (_LEADING_AMOUNT, _TRAILING_AMOUNT):
         if found:
             break
-        rest = amount.sub("", text).strip(" .,;:!?\"")
-        if len(rest) > 1 and rest != text:  # a letter alone counts only unaided
-            word, found = rest, _look_up(rest, names)
+        amount = pattern.search(text)
+        if not amount:
+            continue
+        rest = pattern.sub("", text).strip(" .,;:!?\"")
+        # a letter alone counts only unaided
+        if len(rest) < 2 or (amount["unit"] in _BULK_UNITS and not _look_up(rest, listed)):
+            continue
+        word, found = rest, _look_up(rest, names)
+        # "2C-T 7 pills" may be seven pills of 2C-T, or 2C-T-7
+        longer = (_look_up(f"{rest} {amount['number']}", names)
+                  or _look_up(rest + amount["number"], names))
+        if found and longer:
+            return SubstanceMatch("ambiguous", word=rest,
+                                  candidates=tuple(dict.fromkeys(found + longer)))
 
     if not found:
         return SubstanceMatch("no_match")
@@ -322,7 +341,8 @@ def search_psychonaut_wiki(substance: str, *,
     """The data of the substance that a text names.
 
     With ``resolve_name``, a query without a match asks the API for nothing
-    and gives an empty result.
+    and gives an empty result. An answer for another substance than the one
+    asked for is dropped, and the status is ``"no_match"``.
     """
     t = _t(transport)
     found = SubstanceMatch("unresolved", name=substance, word=substance)
@@ -333,6 +353,11 @@ def search_psychonaut_wiki(substance: str, *,
     if found.name is not None:
         data = t.graphql(SUBSTANCE_QUERY, {"query": found.name})
         nodes = data.get("substances") or []
+    if found.status == "match" and nodes:
+        # the API searches loosely: keep the substance that was asked for only
+        nodes = [n for n in nodes if _same_name(n.get("name") or "", found.name)]
+        if not nodes:
+            found = SubstanceMatch("no_match", name=found.name, word=found.word)
     return SearchResults((Substance.from_graphql(node) for node in nodes),
                          status=found.status, query=found.name, word=found.word,
                          candidates=found.candidates)

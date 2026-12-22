@@ -1,7 +1,10 @@
 """A substance comes only from the whole query."""
+from pathlib import Path
+
 import pytest
 
-from pypsychonaut import wiki
+from pypsychonaut import dataset, wiki
+from pypsychonaut.parse import parse_substance_list
 from pypsychonaut.slang import AMBIGUOUS_SLANG, DRUG_SLANG
 
 SUBSTANCES = ["LSD", "MDMA", "MDA", "Ketamine", "2F-Ketamine", "DMT", "5-MeO-DMT",
@@ -140,3 +143,63 @@ def test_module_search_uses_the_fetched_list(monkeypatch):
     monkeypatch.setattr(wiki, "get_substance_list", lambda transport=None: SUBSTANCES)
     api = _Api()
     assert wiki.search_psychonaut_wiki("2 g of weed", transport=api).query == "Cannabis"
+
+
+def _index():
+    html = (Path(__file__).parent / "fixtures" / "summary_index.html").read_text(encoding="utf-8")
+    return parse_substance_list(html)
+
+
+@pytest.mark.parametrize("query", [
+    "{name} 7 pills", "{name} 7 mg", "{name} 7mg", "7 tabs of {name}", "7 mg {name}",
+])
+def test_a_number_that_completes_another_name_is_ambiguous(query):
+    index = _index()
+    assert len(index) > 100
+    for name in index:
+        listed = [name, f"{name}-7"]
+        found = wiki.match_substance(query.format(name=name), substance_list=listed)
+        assert (found.status, found.name) == ("ambiguous", None), name
+        assert set(found.candidates) == set(listed), name
+
+
+@pytest.mark.parametrize("query,candidates", [
+    ("2C-T 7 pills", ("2C-T", "2C-T-7")), ("2C-T 2 tabs", ("2C-T", "2C-T-2")),
+    ("2C-T 21 mg", ("2C-T", "2C-T-21")), ("21 mg of 2ct", ("2C-T", "2C-T-21")),
+])
+def test_the_2ct_family(query, candidates):
+    found = wiki.match_substance(query, substance_list=["2C-T", "2C-T-2", "2C-T-7", "2C-T-21"])
+    assert (found.status, found.candidates) == ("ambiguous", candidates)
+
+
+@pytest.mark.parametrize("query", [
+    "1 l of ice", "1 kg of ice", "1 l of acid", "1 l of speed", "acid 2 l", "1 kg weed",
+])
+def test_no_bulk_amount_of_a_slang_word(query):
+    assert match(query).status == "no_match"
+
+
+@pytest.mark.parametrize("query,name", [
+    ("1 kg of caffeine", "Caffeine"), ("1 l of 1,4-butanediol", "1,4-Butanediol"),
+    ("1 ml of acid", "LSD"),
+])
+def test_a_substance_name_keeps_the_larger_units(query, name):
+    assert match(query).name == name
+
+
+def test_4_mma_names_nothing():
+    assert match("4-mma").status == "no_match"
+
+
+def test_an_answer_for_another_substance_gives_no_doses(client):
+    pw, api = client
+    api.graphql = lambda query, variables: {"substances": [{"name": "25I-NBOMe"}]}
+    found = pw.search("LSD")
+    assert found == [] and (found.status, found.query) == ("no_match", "LSD")
+
+
+def test_the_corpus_files_no_other_substance(tmp_path):
+    api = _Api()
+    api.graphql = lambda query, variables: {"substances": [{"name": "25I-NBOMe"}]}
+    assert dataset.dump_substance("LSD", str(tmp_path), transport=api) is None
+    assert list(tmp_path.iterdir()) == []

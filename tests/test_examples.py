@@ -17,7 +17,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 EXPECTED = {
     "01_substance_list.py": ["119 substances in the Summary_index", "Psilocybin mushrooms", "Dissociatives"],
     "02_search_graphql.py": ["sublingual: common dose {'min': 75.0, 'max': 150.0"],
-    "03_slang.py": ["-> 'LSD'", "search('ecstasy') -> ['LSD']"],
+    "03_slang.py": ["-> 'LSD'", "search('ecstasy') -> ['mdma']"],
     "04_build_corpus.py": ["'written': 5, 'skipped': 0, 'missing': 0"],
     "05_transport.py": ["wayback: wayback"],
     "06_query_effects.py": ["(1):", "Euphoria: substances="],
@@ -40,7 +40,10 @@ ANSWERS = {
 def _graphql(self, query, variables=None):
     # The root field is the first line of the body: "query X(...) {\n  field(".
     root = query.split("\n")[1].strip()
-    return next(answer for field, answer in ANSWERS.items() if root.startswith(field))
+    answer = next(a for field, a in ANSWERS.items() if root.startswith(field))
+    if root.startswith("substances("):  # the substance that was asked for
+        answer = {"substances": [{**answer["substances"][0], "name": variables["query"]}]}
+    return answer
 
 
 class _Session:
