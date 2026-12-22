@@ -53,6 +53,13 @@ def test_resume_after_a_stop_at_any_byte_of_a_row(crawl):
         assert crawl.out.read_bytes() == whole, cut
 
 
+def test_no_row_is_added_when_only_the_views_change(crawl):
+    for views in range(5):
+        site = {"LSD": [_node("title", views=views), _node("", "text", views=views), _node(year=2001, views=views),
+                        _node("id", erowid_id=7, views=views)]}
+        assert crawl(site) == ["title", "", "", "id"]
+
+
 def test_one_report_under_two_substances_is_written_once(crawl):
     assert crawl({"LSD": [_node("a", "text")], "MDMA": [_node("a", "text")]}) == ["a"]
 

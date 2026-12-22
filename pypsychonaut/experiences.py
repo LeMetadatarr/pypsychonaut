@@ -104,15 +104,15 @@ def _report_key(row: dict) -> str:
 
     A row with no id, title, author or text is known by a hash of the whole
     row (``row:...``). The key uses only values that the row stores, so a saved
-    row and a fetched one give the same key. For a report with content it leaves
-    out the views, because their number changes. One report can come back for
-    several substances, so the substance counts only when there is no text to
-    tell two reports apart.
+    row and a fetched one give the same key. It leaves out the views, because
+    their number changes by itself. One report can come back for several
+    substances, so the substance counts only when there is no text to tell two
+    reports apart.
     """
     if row.get("erowid_id"):
         return f"erowid:{row['erowid_id']}"
     if not any(row.get(k) for k in ("title", "author", "body")):
-        return "row:" + _digest(row)
+        return "row:" + _digest({k: v for k, v in row.items() if k != "views"})
     content = [row.get(k) for k in
                ("title", "author", "body", "year", "gender", "age", "dose_info")]
     if not row.get("body"):
