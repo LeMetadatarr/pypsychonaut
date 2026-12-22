@@ -40,6 +40,19 @@ def test_a_report_keeps_its_key_when_its_place_and_views_change(crawl):
     assert crawl({"LSD": [new, b, _node("a", "text", views=9)]}) == ["a", "b", "new"]
 
 
+def test_resume_after_a_stop_at_any_byte_of_a_row(crawl):
+    site = {"LSD": [_node("a", "um"), _node("b", "ação \n fim"), _node("c", erowid_id=7)]}
+    crawl(site)
+    whole = crawl.out.read_bytes()
+    lines = whole.splitlines(keepends=True)
+    first, second = len(lines[0]), len(lines[0] + lines[1])
+    assert second - first > 100
+    for cut in range(first, second + 1):
+        crawl.out.write_bytes(whole[:cut])
+        crawl(site)
+        assert crawl.out.read_bytes() == whole, cut
+
+
 def test_one_report_under_two_substances_is_written_once(crawl):
     assert crawl({"LSD": [_node("a", "text")], "MDMA": [_node("a", "text")]}) == ["a"]
 

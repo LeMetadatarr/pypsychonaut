@@ -31,6 +31,7 @@ from urllib.parse import unquote
 
 import time as _time
 
+from pypsychonaut._jsonl import mend_last_line
 from pypsychonaut._transport import Transport, default_transport
 
 BASE = "https://psychonautwiki.org"
@@ -294,6 +295,7 @@ def export_jsonl(path: str, *, strategy: str = "both", delay: float = 1.5,
     t = Transport()
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    mend_last_line(out)
 
     seen_reports: Set[str] = set()
     seen_urls: Set[str] = set()
