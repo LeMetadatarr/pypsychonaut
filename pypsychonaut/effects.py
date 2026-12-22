@@ -29,6 +29,7 @@ from urllib.parse import unquote, urlencode
 
 import time as _time
 
+from pypsychonaut._jsonl import mend_last_line
 from pypsychonaut._transport import Transport, default_transport
 
 EFFECT_INDEX_URL = "/wiki/Subjective_effect_index"
@@ -218,6 +219,7 @@ def export_jsonl(path: str, *, delay: float = 1.5,
     t = transport or Transport()
     out = _P(path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    mend_last_line(out)
     seen: Set[str] = set()
     if out.exists():
         with open(out) as f:

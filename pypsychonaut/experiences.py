@@ -22,14 +22,16 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Set
+from typing import Any, Dict, Iterator, List, Optional, Set
 from urllib.parse import unquote
 
 import time as _time
 
+from pypsychonaut._jsonl import mend_last_line
 from pypsychonaut._transport import Transport, default_transport
 
 BASE = "https://psychonautwiki.org"
@@ -93,6 +95,31 @@ def _row_from_gql(node: dict, substance: str) -> dict:
     }
 
 
+def _digest(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def _report_key(row: dict) -> str:
+    """Key of a GraphQL report row: its Erowid id, or a hash of its own content.
+
+    A row with no id, title, author or text is known by a hash of the whole
+    row (``row:...``). The key uses only values that the row stores, so a saved
+    row and a fetched one give the same key. It leaves out the views, because
+    their number changes by itself. One report can come back for several
+    substances, so the substance counts only when there is no text to tell two
+    reports apart.
+    """
+    if row.get("erowid_id"):
+        return f"erowid:{row['erowid_id']}"
+    if not any(row.get(k) for k in ("title", "author", "body")):
+        return "row:" + _digest({k: v for k, v in row.items() if k != "views"})
+    content = [row.get(k) for k in
+               ("title", "author", "body", "year", "gender", "age", "dose_info")]
+    if not row.get("body"):
+        content.append(row.get("substance"))
+    return "content:" + _digest(content)
+
+
 def _get_substance_list(t: Transport) -> List[str]:
     from pypsychonaut.wiki import get_substance_list
     return get_substance_list(transport=t)
@@ -106,6 +133,7 @@ def iter_graphql_experiences(*, seen_ids: Optional[Set[str]] = None,
 
     If *substances* is given, use that list instead of fetching the live
     `Summary_index`. This lets the crawler run when the HTML index is blocked.
+    *seen_ids* holds the keys that :func:`_report_key` gives.
     """
     t = transport or default_transport()
     if seen_ids is None:
@@ -124,12 +152,14 @@ def iter_graphql_experiences(*, seen_ids: Optional[Set[str]] = None,
             if not reports:
                 break
             for node in reports:
-                eid = (node.get("meta") or {}).get("erowidId", "")
-                key = f"erowid:{eid}" if eid else f"gql:{substance}:{offset}"
+                row = _row_from_gql(node, substance)
+                key = _report_key(row)
                 if key in seen_ids:
                     continue
                 seen_ids.add(key)
-                row = _row_from_gql(node, substance)
+                if key.startswith("row:"):
+                    print(f"[pw_exp_gql] substance={substance}: kept a report with no id, "
+                          "title, author or text")
                 yield row
                 total += 1
                 if limit and total >= limit:
@@ -268,21 +298,22 @@ def export_jsonl(path: str, *, strategy: str = "both", delay: float = 1.5,
     t = Transport()
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    mend_last_line(out)
 
-    seen_erowid_ids: Set[str] = set()
+    seen_reports: Set[str] = set()
     seen_urls: Set[str] = set()
     if out.exists():
-        with open(out) as f:
+        with open(out, encoding="utf-8") as f:
             for line in f:
                 try:
                     row = json.loads(line)
-                    if row.get("erowid_id"):
-                        seen_erowid_ids.add(f"erowid:{row['erowid_id']}")
-                    if row.get("url"):
-                        seen_urls.add(row["url"].replace(BASE, "").replace("https://erowid.org", ""))
+                    if row.get("source") == "graphql_erowid":
+                        seen_reports.add(_report_key(row))
+                    elif row.get("url"):
+                        seen_urls.add(row["url"].replace(BASE, ""))
                 except Exception:
                     pass
-        print(f"[pw_exp] {len(seen_erowid_ids)} erowid + {len(seen_urls)} pw already saved")
+        print(f"[pw_exp] {len(seen_reports)} erowid + {len(seen_urls)} pw already saved")
 
     count = 0
     with open(out, "a", encoding="utf-8") as fh:
@@ -293,7 +324,7 @@ def export_jsonl(path: str, *, strategy: str = "both", delay: float = 1.5,
             count += 1
 
         if strategy in ("both", "graphql"):
-            for row in iter_graphql_experiences(seen_ids=seen_erowid_ids, transport=t,
+            for row in iter_graphql_experiences(seen_ids=seen_reports, transport=t,
                                                 substances=substances, limit=limit):
                 _write(row)
         if strategy in ("both", "html"):

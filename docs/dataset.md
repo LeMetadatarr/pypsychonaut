@@ -6,6 +6,9 @@ artefact is a **markdown corpus** (one file per substance, from
 RAG assistant. Alongside it, the GraphQL API yields structured substance data,
 reagent test results, and full-wiki page text.
 
+When a report without an Erowid id changed on the site, a resumed
+`python -m pypsychonaut.experiences` adds a row for it and keeps the old one.
+
 The **batch scrapers** live in `ml/psychonautics-dataset/` and are driven by the
 global `tools/dataset_queue.sh`.
 
