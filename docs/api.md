@@ -13,7 +13,7 @@
 | `query_reagents(*, transport=None)` | `List[Reagent]` | GraphQL `reagents` |
 | `query_reagent_colors(*, transport=None)` | `List[ReagentColor]` | GraphQL `reagentColors` |
 | `query_reagent_results(substance, *, transport=None)` | `List[dict]` | GraphQL `reagentResults` |
-| `list_wiki_pages(timeout=30.0)` | `List[str]` | sitemap (requires `sitemapper`) |
+| `list_wiki_pages(timeout=30.0)` | `List[str]` | sitemap (requires a clone of [sitemapper](https://github.com/LeMetadatarr/sitemapper); the PyPI package of that name is a different project) |
 | `fetch_page_text(title, *, transport=None)` | `str` | MediaWiki `action=parse` |
 
 Each function takes an optional `transport: Transport`. The module-level

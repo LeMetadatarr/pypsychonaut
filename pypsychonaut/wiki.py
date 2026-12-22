@@ -234,8 +234,9 @@ def list_wiki_pages(timeout: float = 30.0) -> List[str]:
         from sitemapper import discover
     except ImportError:
         raise ImportError(
-            "list_wiki_pages() requires the 'sitemapper' package; "
-            "install it with: pip install sitemapper"
+            "list_wiki_pages() needs sitemapper from a clone of "
+            "https://github.com/LeMetadatarr/sitemapper. "
+            "The package of that name on PyPI is a different project."
         )
     d = discover("https://psychonautwiki.org", timeout=timeout)
     wiki_urls = [u.loc for u in d.urls if "/wiki/" in u.loc]
