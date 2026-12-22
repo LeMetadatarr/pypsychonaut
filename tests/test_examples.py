@@ -46,9 +46,6 @@ def _graphql(self, query, variables=None):
 class _Session:
     """The MediaWiki API, for one page."""
 
-    def _resolved_mode(self):
-        raise AssertionError("the stub has no mode")
-
     def get(self, url, **kwargs):
         assert "action=parse" in url
         return types.SimpleNamespace(status_code=200, json=lambda: {
