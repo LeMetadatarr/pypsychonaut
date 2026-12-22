@@ -1,7 +1,7 @@
 """Example 03 — slang normalisation before querying.
 
 ``extract_substance_name`` turns free text / street names into the canonical
-substance PsychonautWiki indexes, so a phrase resolves before the API call.
+substance PsychonautWiki indexes, so a name resolves before the API call.
 
 Run::
 
@@ -13,7 +13,7 @@ import pypsychonaut as pw
 def main() -> None:
     client = pw.PsychonautWiki()       # caches the substance list
 
-    for phrase in ["took some acid last night", "we had molly", "ecstasy", "k"]:
+    for phrase in ["1 tab of acid", "molly", "ecstasy", "k"]:
         name = client.extract_substance_name(phrase)
         print(f"{phrase!r:40} -> {name!r}")
 

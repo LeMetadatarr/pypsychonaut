@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
 from pypsychonaut._transport import Transport, default_transport
 from pypsychonaut.parse import parse_substance_index, parse_substance_list
-from pypsychonaut.slang import DRUG_SLANG
+from pypsychonaut.slang import AMBIGUOUS_SLANG, DRUG_SLANG
 from pypsychonaut.types import Effect, ErowidExperience, Reagent, ReagentColor, Substance, SubstanceReagents
 
 SUMMARY_INDEX = "/wiki/Summary_index"
@@ -162,16 +163,23 @@ def get_substance_index(*, transport: Optional[Transport] = None) -> Dict[str, A
     return parse_substance_index(_t(transport).get_html(SUMMARY_INDEX))
 
 
-# A number, a unit or a count of something: none of them names a substance.
-_QUANTITY = re.compile(r"(?:\d+(?:[.,]\d+)?)?\s*(?:mg|g|ug|µg|μg|mcg|ml|l|k|x)?")
+# The only words that are taken from the start or the end of a query: an amount.
+_AMOUNT = (
+    r"(?:\d+(?:[.,/]\d+)?|half an?|half|an?|one|two|three)\s*"
+    r"(?:mg|g|ug|µg|μg|mcg|kg|ml|l|milligrams?|micrograms?|grams?|tabs?|pills?"
+    r"|lines?|hits?|capsules?|caps?|doses?|drops?|puffs?|points?|blotters?|bumps?)"
+)
+_LEADING_AMOUNT = re.compile(rf"^{_AMOUNT}(?:\s+of)?\s+")
+_TRAILING_AMOUNT = re.compile(rf"[\s,]+{_AMOUNT}$")
+_GREEK = {"α": "alpha", "β": "beta"}
 
 
 @dataclass(frozen=True)
 class SubstanceMatch:
     """What a text names.
 
-    ``status`` is ``"match"``, ``"ambiguous"`` or ``"none"``. Only a match has
-    a ``name``, and ``word`` is the part of the text that led to it.
+    ``status`` is ``"match"``, ``"ambiguous"`` or ``"no_match"``. Only a match
+    has a ``name``, and ``word`` is the part of the text that led to it.
     ``candidates`` holds the substances of an ambiguous text.
     """
 
@@ -200,62 +208,107 @@ class SearchResults(List[Substance]):
 
 
 def _plain(text: str) -> str:
-    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text.lower())
-    return text.replace("\u2019", "'")
+    """Lower case without accents, with one kind of dash and apostrophe."""
+    text = "".join(_GREEK.get(c, c) for c in text.lower())
+    text = "".join(c for c in unicodedata.normalize("NFKD", text)
+                   if not unicodedata.combining(c))
+    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text).replace("\u2019", "'")
+    return re.sub(r"\s+", " ", text).strip(" .,;:!?\"")
+
+
+def _key(text: str) -> str:
+    """A space and a hyphen are the same."""
+    return re.sub(r"[\s_-]*[\s_-]", "-", _plain(text))
+
+
+def _names(substance_list: List[str]) -> Dict[str, Tuple[str, ...]]:
+    """What each name stands for, by key. A substance name beats slang."""
+    listed: Dict[str, Tuple[str, ...]] = {}
+    for name in substance_list:
+        listed[_key(name)] = tuple(dict.fromkeys(listed.get(_key(name), ()) + (name,)))
+
+    def shown(canonical: str) -> str:
+        return listed.get(_key(canonical), (canonical,))[0]
+
+    names = {_key(word): (shown(value),) for word, value in DRUG_SLANG.items()}
+    names.update({_key(word): tuple(map(shown, values))
+                  for word, values in AMBIGUOUS_SLANG.items()})
+    names.update(listed)
+    return names
+
+
+def _look_up(text: str, names: Dict[str, Tuple[str, ...]]) -> Tuple[str, ...]:
+    found = names.get(_key(text), ())
+    if not found and " " not in text:  # "2cb" for "2C-B"
+        joined = _key(text).replace("-", "")
+        found = tuple(dict.fromkeys(
+            name for key, values in names.items()
+            if len(joined) > 1 and key.replace("-", "") == joined
+            for name in values))
+    return found
 
 
 def match_substance(sentence: str, *,
                     substance_list: Optional[List[str]] = None,
                     transport: Optional[Transport] = None) -> SubstanceMatch:
-    """Find the substance that a text names, by its name or by a slang word.
+    """The substance that a whole query names, by its name or by a slang word.
 
-    Names match as whole words. A longer match beats a shorter one inside it,
-    and a substance name beats slang for the same words. Two substances in one
-    text are ambiguous. A key of one letter counts only as the whole text, and
-    is ambiguous.
+    Case, accents, spaces and hyphens do not count. One amount at the start or
+    the end (``"2 g of"``, ``"100ug"``) is set aside. Nothing else is: a text
+    with any other word gives ``"no_match"``. A slang word with several
+    meanings, or of one letter, is ambiguous.
+    """
+    if substance_list is None:
+        substance_list = get_substance_list(transport=transport)
+    names = _names(substance_list)
+    text = _plain(sentence)
+
+    word, found = text, _look_up(text, names)
+    for amount in (_LEADING_AMOUNT, _TRAILING_AMOUNT):
+        if found:
+            break
+        rest = amount.sub("", text).strip(" .,;:!?\"")
+        if len(rest) > 1 and rest != text:  # a letter alone counts only unaided
+            word, found = rest, _look_up(rest, names)
+
+    if not found:
+        return SubstanceMatch("no_match")
+    if len(found) > 1 or len(word) == 1:
+        return SubstanceMatch("ambiguous", word=word, candidates=found)
+    return SubstanceMatch("match", name=found[0], word=word)
+
+
+def names_in_text(sentence: str, *,
+                  substance_list: Optional[List[str]] = None,
+                  transport: Optional[Transport] = None) -> Tuple[str, ...]:
+    """Substance names and slang words that occur in a text, for review only.
+
+    A candidate is not a match: the text can negate it, or mean another thing
+    ("folic acid"). No search uses this to fetch doses.
     """
     if substance_list is None:
         substance_list = get_substance_list(transport=transport)
     text = _plain(sentence)
-    listed = {_plain(name): name for name in substance_list}
-
-    def shown(canonical: str) -> str:
-        return listed.get(canonical, canonical)
-
-    alone = text.strip(" \t\n.,;:!?\"'()")
-    if len(alone) == 1 and alone in DRUG_SLANG:
-        return SubstanceMatch("ambiguous", word=alone,
-                              candidates=(shown(DRUG_SLANG[alone]),))
-
-    names = {**DRUG_SLANG, **{key: key for key in listed}}  # a name beats slang
     hits = []
-    for key, canonical in names.items():
-        if len(key) < 2 or _QUANTITY.fullmatch(key) or key not in text:
+    for key, values in _names(substance_list).items():
+        if len(key) < 2:
             continue
-        # a hyphen or a number with a comma continues a word
-        pattern = rf"(?<![\w-])(?<!\d[.,]){re.escape(key)}(?![\w-])(?![.,]\d)"
-        hits += [(m.start(), m.end(), canonical) for m in re.finditer(pattern, text)]
-
-    kept: List[Tuple[int, int, str]] = []
-    for start, end, canonical in sorted(hits, key=lambda h: (h[0] - h[1], h[0])):
-        if all(end <= s or start >= e for s, e, _ in kept):
-            kept.append((start, end, canonical))
-    kept.sort()
-    found = tuple(dict.fromkeys(shown(canonical) for _, _, canonical in kept))
-    if not found:
-        return SubstanceMatch("none")
-    if len(found) > 1:
-        return SubstanceMatch("ambiguous", candidates=found)
-    start, end, _ = kept[0]
-    return SubstanceMatch("match", name=found[0], word=text[start:end])
+        pattern = r"[\s-]".join(map(re.escape, key.split("-")))
+        for match in re.finditer(rf"(?<![\w-]){pattern}(?![\w-])", text):
+            hits.append((match.start(), match.end(), values))
+    kept: List[Tuple[int, int, Tuple[str, ...]]] = []
+    for start, end, values in sorted(hits, key=lambda h: (h[0] - h[1], h[0])):
+        if all(end <= s_ or start >= e for s_, e, _ in kept):
+            kept.append((start, end, values))
+    return tuple(dict.fromkeys(name for _, _, values in sorted(kept) for name in values))
 
 
 def extract_substance_name(sentence: str, *,
                            substance_list: Optional[List[str]] = None,
                            transport: Optional[Transport] = None):
-    """The one substance that a text names, or ``False``.
+    """The substance that a whole query names, or ``False``.
 
-    ``False`` also stands for an ambiguous text: see :func:`match_substance`.
+    ``False`` also stands for an ambiguous query: see :func:`match_substance`.
     """
     found = match_substance(sentence, substance_list=substance_list,
                             transport=transport)
@@ -268,8 +321,8 @@ def search_psychonaut_wiki(substance: str, *,
                            transport: Optional[Transport] = None) -> SearchResults:
     """The data of the substance that a text names.
 
-    With ``resolve_name``, a text without exactly one match asks the API for
-    nothing and gives an empty result.
+    With ``resolve_name``, a query without a match asks the API for nothing
+    and gives an empty result.
     """
     t = _t(transport)
     found = SubstanceMatch("unresolved", name=substance, word=substance)
@@ -392,6 +445,9 @@ class PsychonautWiki:
     def match_substance(self, sentence: str) -> SubstanceMatch:
         return match_substance(sentence, substance_list=self.substance_list,
                                transport=self.transport)
+
+    def names_in_text(self, sentence: str) -> Tuple[str, ...]:
+        return names_in_text(sentence, substance_list=self.substance_list)
 
     def search(self, substance: str, *, resolve_name: bool = True) -> SearchResults:
         return search_psychonaut_wiki(

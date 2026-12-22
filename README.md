@@ -47,7 +47,7 @@ for roa in s.roas:
     print(roa.name, roa.dose.common.to_dict() if roa.dose else None)
 
 # Slang normalisation before querying
-pw.extract_substance_name("took some acid last night")   # 'LSD'
+pw.extract_substance_name("1 tab of acid")              # 'LSD'
 pw.search_psychonaut_wiki("ecstasy")                      # resolves to MDMA
 ```
 
