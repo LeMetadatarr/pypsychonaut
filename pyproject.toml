@@ -37,6 +37,8 @@ include = ["pypsychonaut*"]
 version = {attr = "pypsychonaut.version.__version__"}
 
 [tool.pytest.ini_options]
+# Live tests are off by default. Run them with: pytest -m live
+addopts = "-m 'not live'"
 markers = [
     "live: tests that hit the live PsychonautWiki API (deselected by default with -m 'not live')",
 ]
