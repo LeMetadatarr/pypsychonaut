@@ -52,8 +52,8 @@ def _range_str(r: Optional[Range]) -> Optional[str]:
         return None
     if r.min is not None and r.max is not None:
         body = f"{r.min}-{r.max}"
-    else:
-        body = str(r.min if r.min is not None else r.max)
+    else:  # one end only: not to be read as an exact value
+        body = f"from {r.min}" if r.min is not None else f"up to {r.max}"
     return f"{body} {r.units}".strip() if r.units else body
 
 

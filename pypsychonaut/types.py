@@ -40,7 +40,7 @@ class Dose:
     def from_graphql(cls, node: Optional[dict]) -> Optional["Dose"]:
         if not isinstance(node, dict):
             return None
-        return cls(
+        dose = cls(
             units=node.get("units"),
             threshold=node.get("threshold"),
             heavy=node.get("heavy"),
@@ -48,6 +48,11 @@ class Dose:
             common=Range.from_graphql(node.get("common")),
             strong=Range.from_graphql(node.get("strong")),
         )
+        # the API gives the unit once, for the whole dose
+        for r in (dose.light, dose.common, dose.strong):
+            if r is not None and r.units is None and (r.min is not None or r.max is not None):
+                r.units = dose.units
+        return dose
 
     def to_dict(self) -> Dict[str, Any]:
         d: Dict[str, Any] = {}

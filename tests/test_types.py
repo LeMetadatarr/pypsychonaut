@@ -47,7 +47,7 @@ def test_effects_and_to_dict():
 
 
 def test_each_range_of_a_dose_has_its_units():
-    assert _substance().roas[0].dose.to_dict() == {
+    assert Substance.from_graphql(_node()).roas[0].dose.to_dict() == {
         "units": "µg", "threshold": 15.0, "heavy": 300.0,
         "light": {"min": 15.0, "max": 75.0, "units": "µg"},
         "common": {"min": 75.0, "max": 150.0, "units": "µg"},
