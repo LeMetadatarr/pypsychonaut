@@ -17,9 +17,9 @@ from pypsychonaut import dataset
 print(dataset.build_corpus("corpus", limit=5, delay=1.0))
 ```
 
-`build_corpus(out_dir, *, names=None, limit=None, delay=1.0, overwrite=False, transport=None)` writes one file for each substance. The header of a file has `name`, `url`, `chemical_class`, `psychoactive_class`, `routes` and `effects`. The text has dose and duration tables for each route, tolerance, effects and the source address.
+`build_corpus(out_dir, *, names=None, limit=None, delay=1.0, overwrite=False, transport=None)` writes one file for each substance. The header of a file has `name`, `url`, `chemical_class`, `psychoactive_class`, `routes` and `effects`. The text has dose and duration tables for each route, tolerance, effects and the source address. The files hold no interactions, toxicity or addiction data.
 
-It returns `written`, `skipped`, `missing`, `failed` and `total`. `missing` counts the names that the API does not know. A run skips a file that exists, and a file appears only when it is complete. `dump_substance(name, out_dir)` writes one file.
+It returns `written`, `skipped`, `missing`, `failed` and `total`. `missing` counts the names that the API does not know. `failed` lists the names whose request failed. A later run asks for them again. A run skips a file that exists, and a file appears only when it is complete. `dump_substance(name, out_dir)` writes one file.
 
 ## Effects and experience reports
 

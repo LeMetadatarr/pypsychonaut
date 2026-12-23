@@ -37,7 +37,8 @@ print(result.status, result.query)
 for substance in result:
     for route in substance.roas:
         if route.dose and route.dose.common:
-            print(route.name, route.dose.common.to_dict())
+            common = route.dose.common
+            print(route.name, common.min, "to", common.max, route.dose.units)
 ```
 
 ## Without the network

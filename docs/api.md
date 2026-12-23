@@ -24,7 +24,7 @@ All take `transport=` by name, except `list_wiki_pages`.
 | `query_reagents()` | list of `Reagent` |
 | `query_reagent_colors()` | list of `ReagentColor` |
 | `query_reagent_results(substance)` | list of `dict` |
-| `fetch_page_text(title)` | text of a wiki page, or `""` when the page does not exist |
+| `fetch_page_text(title)` | text of a wiki page without superscripts, so a power such as 10⁻⁶ reads as 10. `""` when the page does not exist |
 | `list_wiki_pages(timeout=30.0)` | titles from the sitemap |
 
 `list_wiki_pages` needs [sitemapper](https://github.com/LeMetadatarr/sitemapper) from a clone. The package of that name on PyPI is a different project.
@@ -49,7 +49,21 @@ All take `transport=` by name, except `list_wiki_pages`.
 
 `page_url` is `url`, or the wiki address from the name. `Substance.from_graphql(node)` builds one from an API node. Each model has `to_dict()`.
 
-A `Roa` has `name`, `dose`, `duration` and `bioavailability`. A `Dose` has `units`, `threshold`, `light`, `common`, `strong` and `heavy`. A `Range` has `min`, `max` and `units`.
+A `Roa` has `name`, `dose`, `duration` and `bioavailability`. A `Dose` has `units`, `threshold`, `light`, `common`, `strong` and `heavy`. `threshold` and `heavy` are one number. `light`, `common` and `strong` are a `Range` with `min` and `max`. The unit of all of them is `Dose.units`. Never show a dose without `Dose.units`. A `Duration` has `onset`, `comeup`, `peak`, `offset`, `total`, `afterglow` and `duration`, each a `Range` with its own `units`.
+
+| Model | Fields |
+| :--- | :--- |
+| `Effect` | `name`, `url`, `substances` |
+| `SubstanceInteraction` | `name`, `url`, `addiction_potential`, `toxicity`, `summary` |
+| `SubstanceImage` | `thumb`, `image` |
+| `Reagent` | `id`, `name`, `full_name`, `short_name`, `white_first_color` |
+| `ReagentColor` | `id`, `name`, `hex`, `simple`, `simple_color_id` |
+| `SubstanceReagents` | `substance_name`, `raw_name`, `results` |
+| `ReagentTestResult` | `reagent`, `start_colors`, `end_colors`, `is_positive`, `description` |
+| `ErowidExperience` | `title`, `author`, `substance`, `body`, `meta`, `substance_info`, `erowid_notes`, `pull_quotes` |
+| `ErowidMeta` | `erowid_id`, `gender`, `published`, `year`, `age`, `views` |
+| `ErowidSubstanceInfo` | `amount`, `method`, `substance`, `form` |
+| `RoaTypes` | `oral`, `sublingual`, `buccal`, `insufflated`, `rectal`, `transdermal`, `subcutaneous`, `intramuscular`, `intravenous`, `smoked` |
 
 `pypsychonaut.SUBSTANCE_QUERY` is the query for a substance. `Transport().graphql(query, variables)` sends a query of your own.
 

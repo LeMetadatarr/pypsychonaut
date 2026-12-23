@@ -30,10 +30,10 @@ The `status` of a result is one of these.
 
 | Status | Meaning |
 | :--- | :--- |
-| `match` | one substance |
+| `match` | one substance. A search can still be empty, when the API has no data for it |
 | `ambiguous` | several substances, in `candidates`. A street word of one letter is always ambiguous |
 | `no_match` | nothing. The API is not asked, or its answer was for another substance |
-| `unresolved` | `resolve_name=False`: the text went to the API as it is |
+| `unresolved` | `resolve_name=False`: the text went to the API as it is. The answer can be for another substance: check `name` |
 
 An amount in litres or kilograms is set aside only before the name of a substance, not before a street word. `"2C-T 7 pills"` is ambiguous, because the number can belong to the name. An answer under the title of the page that the index links the name to is the same substance, such as `PCP` for `Phencyclidine`. `query` and `word` say what was looked up.
 

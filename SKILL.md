@@ -12,8 +12,14 @@ Answer factually and without judgment. Harm-reduction framing means giving accur
 
 ## Install
 
+The package is not on PyPI.
+
 ```bash
-pip install pypsychonaut
+git clone https://github.com/LeMetadatarr/pypsychonaut
+cd pypsychonaut
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow .
 ```
 
 ## Core operations
@@ -120,13 +126,13 @@ print(subs[0].name)               # 'MDMA'
 
 ## Access notes
 
-The GraphQL endpoint at `api.psychonautwiki.org` is public — no API key, no auth header. The HTML scraper fetches `psychonautwiki.org/wiki/Summary_index`. Both surfaces are free and openly licensed under harm-reduction terms.
+The GraphQL endpoint at `api.psychonautwiki.org` is public — no API key, no auth header. The HTML scraper fetches `psychonautwiki.org/wiki/Summary_index`.
 
 ## Speaking the results (accessibility)
 
 When relaying data to a blind or voice-only user:
 
-- **Dose:** read the common range first, then the strong range, then note the units. Example: "A common oral dose of MDMA is 75 to 125 milligrams; a strong dose is 125 to 180 milligrams."
-- **Duration:** read total duration, then onset and peak. Example: "Effects last 3 to 5 hours in total, with onset in 30 to 60 minutes and peak at 1.5 to 2.5 hours."
+- **Dose:** read the common range first, then the strong range, then note the units. Never read a dose without its unit. Example: "A common oral dose of {substance} is {min} to {max} {units}; a strong dose is {min} to {max} {units}."
+- **Duration:** read total duration, then onset and peak. Example: "Effects last {min} to {max} {units} in total, with onset in {min} to {max} {units} and peak at {min} to {max} {units}."
 - **Effects:** list the first 5 subjective effects by name. Keep it factual; avoid editorialising.
 - **Tone:** answer "what is a common dose of X?" directly with the numbers. Use non-judgmental, factual language throughout — this is harm-reduction, not endorsement.

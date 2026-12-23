@@ -18,7 +18,7 @@ Requests go through a `CloudflareSession` of [unblock_requests](https://github.c
 | `flaresolverr` | a GET goes through a FlareSolverr server. A POST goes direct |
 | `wayback` | each request goes to the Internet Archive |
 
-The GraphQL calls are POST requests. In `wayback` mode they go to the archive too, so they do not work. Use `wayback` for wiki pages only.
+The GraphQL calls are POST requests. In `wayback` mode they go to the archive too, so they do not work. `fetch_page_text` and the effects command read JSON from `w/api.php`, so they work in the modes `curl_cffi` and `requests` only. Use `wayback` for `get_substance_list` and `get_substance_index`. The GraphQL API needs no Cloudflare bypass.
 
 A server address alone selects `flaresolverr`.
 
@@ -30,7 +30,7 @@ pw.PsychonautWiki(wayback=True)
 pw.PsychonautWiki(wayback_fallback=True)    # the archive after a failed GET
 ```
 
-An argument wins over the environment.
+An argument wins over its own variable. A mode in `PYPSYCHONAUT_TRANSPORT` wins over a server address.
 
 | Variable | Value |
 | :--- | :--- |
