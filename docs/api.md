@@ -7,7 +7,9 @@
 | `get_substance_list(*, transport=None)` | `List[str]` | `Summary_index` HTML |
 | `get_substance_index(*, transport=None)` | nested `dict` | `Summary_index` HTML |
 | `extract_substance_name(sentence, *, substance_list=None, transport=None)` | `str \| False` | slang lexicon + list |
-| `search_psychonaut_wiki(substance, *, resolve_name=True, transport=None)` | `List[Substance]` | GraphQL API |
+| `match_substance(sentence, *, substance_list=None, transport=None)` | `SubstanceMatch` | slang lexicon + list |
+| `names_in_text(sentence, *, substance_list=None, transport=None)` | `Tuple[str, ...]` | candidates in a text, never a match |
+| `search_psychonaut_wiki(substance, *, resolve_name=True, substance_list=None, transport=None)` | `SearchResults` | GraphQL API |
 | `query_effects(substance, *, transport=None)` | `List[Effect]` | GraphQL `effectsBySubstance` |
 | `query_erowid_experiences(substance, *, limit=100, transport=None)` | `List[ErowidExperience]` | GraphQL `erowid` |
 | `query_reagents(*, transport=None)` | `List[Reagent]` | GraphQL `reagents` |
@@ -97,7 +99,7 @@ arbitrary queries through a transport with `Transport().graphql(query, variables
 `PsychonautWiki(transport=None, *, flaresolverr_url=None,
 flaresolverr_timeout_ms=None, wayback=False, wayback_fallback=None)` mirrors the
 module-level functions (`get_substance_list`, `get_substance_index`,
-`extract_substance_name`, `search`, `query_effects`, `query_erowid`,
+`extract_substance_name`, `match_substance`, `names_in_text`, `search`, `query_effects`, `query_erowid`,
 `query_reagents`, `query_reagent_colors`, `query_reagent_results`,
 `list_wiki_pages`, `fetch_page_text`), caching the substance list. See
 [advanced.md](advanced.md) for transport configuration.
