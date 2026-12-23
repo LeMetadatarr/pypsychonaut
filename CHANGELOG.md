@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4a2](https://github.com/LeMetadatarr/pypsychonaut/tree/0.1.4a2) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/0.1.4a1...0.1.4a2)
+
+**Merged pull requests:**
+
+- test: deselect the live tests in a plain pytest run [\#18](https://github.com/LeMetadatarr/pypsychonaut/pull/18) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.4a1](https://github.com/LeMetadatarr/pypsychonaut/tree/0.1.4a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/0.1.3a2...0.1.4a1)
