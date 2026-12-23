@@ -4,7 +4,7 @@ import json
 import os
 
 from pypsychonaut import dataset
-from pypsychonaut.types import Range, Substance
+from pypsychonaut.types import Dose, Range, Substance
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -94,3 +94,19 @@ def test_a_dose_built_by_hand_gets_the_unit_of_the_dose():
     sub = _substance()
     sub.roas[0].dose.common = Range(min=75.0)
     assert "| Common | from 75.0 µg |" in dataset.substance_to_markdown(sub)
+
+
+def test_a_dose_without_a_unit_says_so():
+    sub = _substance()
+    sub.roas[0].dose = Dose.from_graphql({"threshold": 1.0, "heavy": 5.0, "common": {"min": 2.0, "max": 3.0}})
+    md = dataset.substance_to_markdown(sub)
+    for row in ("| Threshold | 1.0 (unit not given) |", "| Common | 2.0-3.0 (unit not given) |",
+                "| Heavy | 5.0 (unit not given) |"):
+        assert row in md
+
+
+def test_bioavailability_is_a_percentage():
+    sub = _substance()
+    assert "**Bioavailability:** 71.0-71.0%" in dataset.substance_to_markdown(sub)
+    sub.roas[0].bioavailability.max = None
+    assert "**Bioavailability:** from 71.0%" in dataset.substance_to_markdown(sub)
