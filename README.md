@@ -36,9 +36,15 @@ result = pw.search_psychonaut_wiki("ecstasy")
 print(result.status, result.query)
 for substance in result:
     for route in substance.roas:
-        if route.dose and route.dose.common:
-            common = route.dose.common
-            print(route.name, common.min, "to", common.max, route.dose.units)
+        common = route.dose.common if route.dose else None
+        if common and (common.min is not None or common.max is not None):
+            if common.min is None:
+                amount = f"up to {common.max}"
+            elif common.max is None:
+                amount = f"from {common.min}"
+            else:
+                amount = f"{common.min} to {common.max}"
+            print(route.name, amount, common.units or "(unit not given)")
 ```
 
 ## Without the network

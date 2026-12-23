@@ -62,16 +62,16 @@ def _roa_block(roa: Roa) -> List[str]:
     lines = [f"### {roa.name or 'unknown'}", ""]
     if roa.dose:
         d = roa.dose
-        u = d.units or ""
+        u = d.units or "(unit not given)"
         rows = []
         if d.threshold is not None:
-            rows.append(("Threshold", f"{d.threshold} {u}".strip()))
+            rows.append(("Threshold", f"{d.threshold} {u}"))
         for label, rng in (("Light", d.light), ("Common", d.common), ("Strong", d.strong)):
             s = _range_str(rng)
             if s:
-                rows.append((label, f"{s} {u}".strip() if u and not (rng and rng.units) else s))
+                rows.append((label, s if rng.units else f"{s} {u}"))
         if d.heavy is not None:
-            rows.append(("Heavy", f"{d.heavy} {u}".strip()))
+            rows.append(("Heavy", f"{d.heavy} {u}"))
         if rows:
             lines.append("**Dose**")
             lines.append("")
@@ -94,6 +94,9 @@ def _roa_block(roa: Roa) -> List[str]:
             lines.append("")
     bio = _range_str(roa.bioavailability)
     if bio:
+        # the query asks no units: the value is a percentage
+        if not roa.bioavailability.units:
+            bio += "%"
         lines.append(f"**Bioavailability:** {bio}")
         lines.append("")
     return lines

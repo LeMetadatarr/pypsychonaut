@@ -69,9 +69,15 @@ results = pw.search_psychonaut_wiki("LSD")
 s = results[0]
 print(s.name, s.substance_class.psychoactive)   # 'LSD' ['Psychedelic']
 for roa in s.roas:
-    if roa.dose:
-        d = roa.dose
-        print(roa.name, f"common {d.common.min}–{d.common.max} {d.units}")
+    common = roa.dose.common if roa.dose else None
+    if common and (common.min is not None or common.max is not None):
+        if common.min is None:
+            amount = f"up to {common.max}"
+        elif common.max is None:
+            amount = f"from {common.min}"
+        else:
+            amount = f"{common.min} to {common.max}"
+        print(roa.name, "common", amount, common.units or "(unit not given)")
 ```
 
 **Returns:** `List[Substance]` — each item exposes:
@@ -132,7 +138,7 @@ The GraphQL endpoint at `api.psychonautwiki.org` is public — no API key, no au
 
 When relaying data to a blind or voice-only user:
 
-- **Dose:** read the common range first, then the strong range, then note the units. Never read a dose without its unit. Example: "A common oral dose of {substance} is {min} to {max} {units}; a strong dose is {min} to {max} {units}."
+- **Dose:** read the common range first, then the strong range, then note the units. Never read a dose without its unit. Example: "A common oral dose of {substance} is {min} to {max} {units}; a strong dose is {min} to {max} {units}." When a range has one end, say "from {min}" or "up to {max}". When there is no unit, say that the unit is not given.
 - **Duration:** read total duration, then onset and peak. Example: "Effects last {min} to {max} {units} in total, with onset in {min} to {max} {units} and peak at {min} to {max} {units}."
 - **Effects:** list the first 5 subjective effects by name. Keep it factual; avoid editorialising.
 - **Tone:** answer "what is a common dose of X?" directly with the numbers. Use non-judgmental, factual language throughout — this is harm-reduction, not endorsement.
