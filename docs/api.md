@@ -49,7 +49,7 @@ All take `transport=` by name, except `list_wiki_pages`.
 
 `page_url` is `url`, or the wiki address from the name. `Substance.from_graphql(node)` builds one from an API node. Each model has `to_dict()`.
 
-A `Roa` has `name`, `dose`, `duration` and `bioavailability`, a `Range` in percent. A `Dose` has `units`, `threshold`, `light`, `common`, `strong` and `heavy`. `threshold` and `heavy` are one number. `light`, `common` and `strong` are a `Range` with `min` and `max`. The unit of all of them is `Dose.units`. Never show a dose without `Dose.units`. A `Duration` has `onset`, `comeup`, `peak`, `offset`, `total`, `afterglow` and `duration`, each a `Range` with its own `units`.
+A `Roa` has `name`, `dose`, `duration` and `bioavailability`, a `Range` in percent. The source gives no unit for bioavailability: percent is taken. A `Dose` has `units`, `threshold`, `light`, `common`, `strong` and `heavy`. `threshold` and `heavy` are one number. `light`, `common` and `strong` are a `Range` with `min` and `max`. The unit of all of them is `Dose.units`. Never show a dose without `Dose.units`. A `Duration` has `onset`, `comeup`, `peak`, `offset`, `total`, `afterglow` and `duration`, each a `Range` with its own `units`.
 
 | Model | Fields |
 | :--- | :--- |
