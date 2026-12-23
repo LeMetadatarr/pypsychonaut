@@ -88,6 +88,8 @@ def _discover_effect_slugs(transport: Transport) -> List[str]:
             continue
         seen.add(slug)
         slugs.append(slug)
+    if not slugs or not soup.select_one("#mw-content-text"):
+        raise RuntimeError("the effect index lists no effect: the page was not read")
     return slugs
 
 

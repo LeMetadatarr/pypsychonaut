@@ -159,8 +159,12 @@ def dump_substance(name: str, out_dir: str, *,
     if not subs:
         return None
     os.makedirs(out_dir, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
+    # a file that exists is skipped later, so it appears only when it is whole
+    with open(path + ".part", "w", encoding="utf-8") as fh:
         fh.write(substance_to_markdown(subs[0]))
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(path + ".part", path)
     return path
 
 

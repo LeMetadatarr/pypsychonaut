@@ -61,6 +61,15 @@ def is_missing(error: Exception) -> bool:
     return getattr(getattr(error, "response", None), "status_code", None) == 404
 
 
+def listed(data: Dict[str, Any], field: str) -> list:
+    """``data[field]`` of a GraphQL answer. Anything but a list is a broken
+    answer, not an empty one."""
+    value = data.get(field)
+    if not isinstance(value, list):
+        raise RuntimeError(f"GraphQL answer has no list {field!r}")
+    return value
+
+
 class Transport:
     """Resolves *how* PsychonautWiki is fetched, from explicit kwargs with
     environment fallbacks. Wraps a single :class:`CloudflareSession`.

@@ -129,6 +129,9 @@ and skips files already written. You can kill and resume it freely. The summary
 lists in `failed` the names whose request failed; a later run asks for them
 again. The experience and effect exporters raise `CrawlIncomplete` at the end
 when a request failed, with the names in `.failed`.
+They raise `RuntimeError` when the experience or effect index lists nothing, as
+on a block page. An answer without the expected list is a failed request, not an
+empty result. A corpus file appears only when it is complete.
 
 See `examples/04_build_corpus.py` for a runnable version.
 

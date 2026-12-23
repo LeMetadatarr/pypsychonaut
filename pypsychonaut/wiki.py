@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 from urllib.parse import unquote
 
-from pypsychonaut._transport import Transport, default_transport, is_missing
+from pypsychonaut._transport import Transport, default_transport, is_missing, listed
 from pypsychonaut.parse import parse_substance_index, parse_substance_list
 from pypsychonaut.slang import DRUG_SLANG
 from pypsychonaut.types import Effect, ErowidExperience, Reagent, ReagentColor, Substance, SubstanceReagents
@@ -200,36 +200,36 @@ def search_psychonaut_wiki(substance: str, *,
         if resolved:
             query_term = resolved
     data = t.graphql(SUBSTANCE_QUERY, {"query": query_term})
-    return [Substance.from_graphql(node) for node in (data.get("substances") or [])]
+    return [Substance.from_graphql(node) for node in (listed(data, "substances"))]
 
 
 def query_effects(substance: str, *,
                   transport: Optional[Transport] = None) -> List[Effect]:
     data = _t(transport).graphql(EFFECTS_QUERY, {"substance": substance})
-    return [Effect.from_graphql(node) for node in (data.get("effectsBySubstance") or [])]
+    return [Effect.from_graphql(node) for node in (listed(data, "effectsBySubstance"))]
 
 
 def query_erowid_experiences(substance: str, *,
                              limit: int = 100,
                              transport: Optional[Transport] = None) -> List[ErowidExperience]:
     data = _t(transport).graphql(EROWID_QUERY, {"substance": substance, "limit": limit})
-    return [ErowidExperience.from_graphql(node) for node in (data.get("erowid") or [])]
+    return [ErowidExperience.from_graphql(node) for node in (listed(data, "erowid"))]
 
 
 def query_reagents(*, transport: Optional[Transport] = None) -> List[Reagent]:
     data = _t(transport).graphql(REAGENTS_QUERY)
-    return [Reagent.from_graphql(node) for node in (data.get("reagents") or [])]
+    return [Reagent.from_graphql(node) for node in (listed(data, "reagents"))]
 
 
 def query_reagent_colors(*, transport: Optional[Transport] = None) -> List[ReagentColor]:
     data = _t(transport).graphql(REAGENT_COLORS_QUERY)
-    return [ReagentColor.from_graphql(node) for node in (data.get("reagentColors") or [])]
+    return [ReagentColor.from_graphql(node) for node in (listed(data, "reagentColors"))]
 
 
 def query_reagent_results(substance: str, *,
                           transport: Optional[Transport] = None) -> List[Dict[str, Any]]:
     data = _t(transport).graphql(REAGENT_RESULTS_QUERY, {"substance": substance})
-    return data.get("reagentResults") or []
+    return listed(data, "reagentResults")
 
 
 def list_wiki_pages(timeout: float = 30.0) -> List[str]:

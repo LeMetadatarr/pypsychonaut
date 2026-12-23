@@ -125,8 +125,8 @@ def test_a_failed_graphql_part_still_runs_the_html_part(monkeypatch, tmp_path):
 def _effects(api, pages=None):
     def answer(url, data):
         if url.endswith("Subjective_effect_index"):
-            return _Response(text='<a href="/wiki/Sedation">s</a>'
-                                  '<a href="/wiki/D%C3%A9j%C3%A0">d</a>')
+            return _Response(text='<div id="mw-content-text"><a href="/wiki/Sedation">s</a>'
+                                  '<a href="/wiki/D%C3%A9j%C3%A0">d</a></div>')
         if url.endswith("api.php"):
             return api(data["page"])
         return (pages or {}).get(url.rsplit("/", 1)[-1], _Response(text=PAGE))
@@ -197,3 +197,57 @@ def test_page_text_of_a_failed_request_raises(bad):
 ])
 def test_page_text_of_a_missing_page_is_empty(gone):
     assert wiki.fetch_page_text("No", transport=_Site(lambda url, data: gone)) == ""
+
+
+BLOCK = _Response(200, '<html><a href="/wiki/Help">help</a><p>Checking your browser</p></html>')
+
+
+@pytest.mark.parametrize("export", [
+    lambda out: experiences.export_jsonl(out, strategy="html", delay=0),
+    lambda out: effects.export_jsonl(out, delay=0, transport=_Site(lambda url, data: BLOCK)),
+], ids=["experiences", "effects"])
+def test_a_blocked_index_raises(monkeypatch, tmp_path, export):
+    monkeypatch.setattr(experiences, "Transport", lambda: _Site(lambda url, data: BLOCK))
+    with pytest.raises(RuntimeError, match="was not read"):
+        export(str(tmp_path / "x.jsonl"))
+
+
+@pytest.mark.parametrize("data", [{}, {"erowid": None}, {"erowid": {}}])
+def test_an_answer_of_another_shape_is_a_failure(tmp_path, data):
+    with pytest.raises(CrawlIncomplete):
+        list(experiences.iter_graphql_experiences(
+            transport=_Site(lambda url, variables: _Response(body={"data": data})),
+            substances=["LSD"]))
+
+
+@pytest.mark.parametrize("data", [{}, {"substances": None}])
+def test_a_substance_answer_of_another_shape_is_not_missing(tmp_path, data):
+    site = _Site(lambda url, variables: _Response(body={"data": data}))
+    summary = dataset.build_corpus(str(tmp_path), names=["LSD"], delay=0, transport=site)
+    assert (summary["missing"], summary["failed"]) == (0, ["LSD"])
+
+
+@pytest.mark.parametrize("function", [
+    wiki.query_effects, wiki.query_erowid_experiences, wiki.query_reagent_results])
+def test_a_query_raises_for_a_null_list(function):
+    site = _Site(lambda url, variables: _Response(body={"data": {
+        "effectsBySubstance": None, "erowid": None, "reagentResults": None}}))
+    with pytest.raises(RuntimeError, match="no list"):
+        function("LSD", transport=site)
+
+
+def test_a_stop_while_a_corpus_file_is_written_leaves_no_file(monkeypatch, tmp_path):
+    name = {"name": "LSD"}
+    site = _Site(lambda url, variables: _Response(body={"data": {"substances": [name]}}))
+
+    def stop(fd):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr("os.fsync", stop)
+        with pytest.raises(KeyboardInterrupt):
+            dataset.build_corpus(str(tmp_path), names=["LSD"], delay=0, transport=site)
+    assert not (tmp_path / "lsd.md").exists()
+    summary = dataset.build_corpus(str(tmp_path), names=["LSD"], delay=0, transport=site)
+    assert summary["written"] == 1
+    assert (tmp_path / "lsd.md").read_text().startswith("---\n")

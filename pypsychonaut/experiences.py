@@ -32,7 +32,7 @@ from urllib.parse import unquote
 import time as _time
 
 from pypsychonaut._jsonl import mend_last_line
-from pypsychonaut._transport import CrawlIncomplete, Transport, default_transport, is_missing
+from pypsychonaut._transport import CrawlIncomplete, Transport, default_transport, is_missing, listed
 
 BASE = "https://psychonautwiki.org"
 
@@ -63,7 +63,7 @@ def _gql_experiences_for_substance(substance: str, t: Transport,
     }
     """
     data = t.graphql(QUERY, {"substance": substance, "limit": limit, "offset": offset})
-    return data.get("erowid") or []
+    return listed(data, "erowid")
 
 
 def _row_from_gql(node: dict, substance: str) -> dict:
@@ -199,6 +199,8 @@ def _discover_experience_urls(t: Transport) -> List[str]:
         if href and href not in seen:
             seen.add(href)
             urls.append(href)
+    if not urls:  # a block page answers with status 200 too
+        raise RuntimeError("the experience index lists no report: the page was not read")
     return urls
 
 
