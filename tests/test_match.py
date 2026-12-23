@@ -92,12 +92,15 @@ def test_names_in_text_are_candidates_only(text, names):
     assert wiki.names_in_text(text, substance_list=SUBSTANCES) == names
 
 
+SUMMARY_PAGE = Path(__file__).parent / "fixtures" / "summary_index.html"
+
+
 class _Api:
     def __init__(self):
         self.asked = []
 
     def get_html(self, url):
-        raise AssertionError("no page is needed")
+        return SUMMARY_PAGE.read_text(encoding="utf-8")
 
     def graphql(self, query, variables):
         self.asked.append(variables["query"])
@@ -146,7 +149,7 @@ def test_module_search_uses_the_fetched_list(monkeypatch):
 
 
 def _index():
-    html = (Path(__file__).parent / "fixtures" / "summary_index.html").read_text(encoding="utf-8")
+    html = SUMMARY_PAGE.read_text(encoding="utf-8")
     return parse_substance_list(html)
 
 
@@ -203,3 +206,29 @@ def test_the_corpus_files_no_other_substance(tmp_path):
     api.graphql = lambda query, variables: {"substances": [{"name": "25I-NBOMe"}]}
     assert dataset.dump_substance("LSD", str(tmp_path), transport=api) is None
     assert list(tmp_path.iterdir()) == []
+
+
+# index name, title of the page that the index links it to
+PAGE_TITLES = [
+    ("Phencyclidine", "PCP"), ("Eticyclidine", "PCE"), ("Hydroxetamine", "HXE"),
+    ("Methoxisopropamine", "MXiPr"), ("Nitrous oxide", "Nitrous"), ("2'-Oxo-PCE", "O-PCE"),
+]
+
+
+def _answers(name):
+    api = _Api()
+    api.graphql = lambda query, variables: {"substances": [{"name": name}]}
+    return api
+
+
+@pytest.mark.parametrize("name,title", PAGE_TITLES)
+def test_an_answer_under_the_page_title_is_the_substance(tmp_path, name, title):
+    found = wiki.search_psychonaut_wiki(name, substance_list=_index(), transport=_answers(title))
+    assert (found.status, found.query, [s.name for s in found]) == ("match", name, [title])
+    assert dataset.dump_substance(name, str(tmp_path), transport=_answers(title))
+
+
+def test_the_page_title_of_another_substance_gives_no_doses():
+    found = wiki.search_psychonaut_wiki(
+        "Phencyclidine", substance_list=_index(), transport=_answers("PCE"))
+    assert found == [] and found.status == "no_match"

@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
 from pypsychonaut._transport import Transport, default_transport
-from pypsychonaut.parse import parse_substance_index, parse_substance_list
+from pypsychonaut.parse import parse_page_links, parse_substance_index, parse_substance_list
 from pypsychonaut.slang import AMBIGUOUS_SLANG, DRUG_SLANG
 from pypsychonaut.types import Effect, ErowidExperience, Reagent, ReagentColor, Substance, SubstanceReagents
 
@@ -254,6 +254,20 @@ def _same_name(one: str, other: str) -> bool:
     return _key(one).replace("-", "") == _key(other).replace("-", "")
 
 
+def _asked_names(name: str, answered: List[str], transport: Transport) -> List[str]:
+    """The *answered* names that stand for *name*.
+
+    The API can answer with the title of the page that the index links *name*
+    to: ``"PCP"`` for ``"Phencyclidine"``.
+    """
+    same = [a for a in answered if _same_name(a, name)]
+    if same or not answered:
+        return same
+    titles = [title for text, title in parse_page_links(transport.get_html(SUMMARY_INDEX))
+              if _same_name(text, name)]
+    return [a for a in answered if any(_same_name(a, title) for title in titles)]
+
+
 def match_substance(sentence: str, *,
                     substance_list: Optional[List[str]] = None,
                     transport: Optional[Transport] = None) -> SubstanceMatch:
@@ -355,7 +369,8 @@ def search_psychonaut_wiki(substance: str, *,
         nodes = data.get("substances") or []
     if found.status == "match" and nodes:
         # the API searches loosely: keep the substance that was asked for only
-        nodes = [n for n in nodes if _same_name(n.get("name") or "", found.name)]
+        asked = _asked_names(found.name, [n.get("name") or "" for n in nodes], t)
+        nodes = [n for n in nodes if n.get("name") in asked]
         if not nodes:
             found = SubstanceMatch("no_match", name=found.name, word=found.word)
     return SearchResults((Substance.from_graphql(node) for node in nodes),
