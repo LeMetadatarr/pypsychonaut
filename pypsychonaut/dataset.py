@@ -162,8 +162,12 @@ def dump_substance(name: str, out_dir: str, *,
     if found is None:
         return None
     os.makedirs(out_dir, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
+    # a file that exists is skipped later, so it appears only when it is whole
+    with open(path + ".part", "w", encoding="utf-8") as fh:
         fh.write(substance_to_markdown(found))
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(path + ".part", path)
     return path
 
 
@@ -183,7 +187,9 @@ def build_corpus(out_dir: str, *,
         overwrite: re-fetch substances that already have a file.
         transport: shared :class:`Transport`; one is created if omitted.
 
-    Returns a summary dict: ``{written, skipped, missing, total}``.
+    Returns a summary dict: ``{written, skipped, missing, failed, total}``.
+    ``missing`` counts names that the API does not know. ``failed`` lists the
+    names whose request failed; a later run asks for them again.
 
     Example::
 
@@ -200,6 +206,7 @@ def build_corpus(out_dir: str, *,
 
     os.makedirs(out_dir, exist_ok=True)
     written = skipped = missing = 0
+    failed: List[str] = []
     for i, name in enumerate(names):
         path = os.path.join(out_dir, _slug(name) + ".md")
         if os.path.exists(path) and not overwrite:
@@ -207,13 +214,15 @@ def build_corpus(out_dir: str, *,
             continue
         try:
             result = dump_substance(name, out_dir, transport=t, overwrite=overwrite)
-        except Exception:
-            result = None
-        if result is None:
-            missing += 1
+        except Exception as exc:
+            print(f"[pw_corpus] {name} failed: {exc}")
+            failed.append(name)
         else:
-            written += 1
+            if result is None:
+                missing += 1
+            else:
+                written += 1
         if delay and i < len(names) - 1:
             time.sleep(delay)
     return {"written": written, "skipped": skipped, "missing": missing,
-            "total": len(names)}
+            "failed": failed, "total": len(names)}

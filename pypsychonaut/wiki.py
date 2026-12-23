@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
-from pypsychonaut._transport import Transport, default_transport
+from pypsychonaut._transport import Transport, default_transport, is_missing, listed
 from pypsychonaut.parse import parse_page_links, parse_substance_index, parse_substance_list
 from pypsychonaut.slang import AMBIGUOUS_SLANG, DRUG_SLANG
 from pypsychonaut.types import Effect, ErowidExperience, Reagent, ReagentColor, Substance, SubstanceReagents
@@ -156,11 +156,21 @@ def _t(transport: Optional[Transport]) -> Transport:
 
 
 def get_substance_list(*, transport: Optional[Transport] = None) -> List[str]:
-    return parse_substance_list(_t(transport).get_html(SUMMARY_INDEX))
+    names = parse_substance_list(_t(transport).get_html(SUMMARY_INDEX))
+    if not names:
+        raise RuntimeError("Summary_index has no substance: the page was not read")
+    return names
 
 
 def get_substance_index(*, transport: Optional[Transport] = None) -> Dict[str, Any]:
-    return parse_substance_index(_t(transport).get_html(SUMMARY_INDEX))
+    return parse_substance_index(_summary_page(_t(transport)))
+
+
+def _summary_page(transport: Transport) -> str:
+    html = transport.get_html(SUMMARY_INDEX)
+    if not parse_substance_list(html):
+        raise RuntimeError("Summary_index has no substance: the page was not read")
+    return html
 
 
 # The only words that are taken from the start or the end of a query: an amount.
@@ -263,7 +273,7 @@ def _asked_names(name: str, answered: List[str], transport: Transport) -> List[s
     same = [a for a in answered if _same_name(a, name)]
     if same or not answered:
         return same
-    titles = [title for text, title in parse_page_links(transport.get_html(SUMMARY_INDEX))
+    titles = [title for text, title in parse_page_links(_summary_page(transport))
               if _same_name(text, name)]
     return [a for a in answered if any(_same_name(a, title) for title in titles)]
 
@@ -366,7 +376,7 @@ def search_psychonaut_wiki(substance: str, *,
     nodes = []
     if found.name is not None:
         data = t.graphql(SUBSTANCE_QUERY, {"query": found.name})
-        nodes = data.get("substances") or []
+        nodes = listed(data, "substances")
     if found.status == "match" and nodes:
         # the API searches loosely: keep the substance that was asked for only
         asked = _asked_names(found.name, [n.get("name") or "" for n in nodes], t)
@@ -381,30 +391,30 @@ def search_psychonaut_wiki(substance: str, *,
 def query_effects(substance: str, *,
                   transport: Optional[Transport] = None) -> List[Effect]:
     data = _t(transport).graphql(EFFECTS_QUERY, {"substance": substance})
-    return [Effect.from_graphql(node) for node in (data.get("effectsBySubstance") or [])]
+    return [Effect.from_graphql(node) for node in (listed(data, "effectsBySubstance"))]
 
 
 def query_erowid_experiences(substance: str, *,
                              limit: int = 100,
                              transport: Optional[Transport] = None) -> List[ErowidExperience]:
     data = _t(transport).graphql(EROWID_QUERY, {"substance": substance, "limit": limit})
-    return [ErowidExperience.from_graphql(node) for node in (data.get("erowid") or [])]
+    return [ErowidExperience.from_graphql(node) for node in (listed(data, "erowid"))]
 
 
 def query_reagents(*, transport: Optional[Transport] = None) -> List[Reagent]:
     data = _t(transport).graphql(REAGENTS_QUERY)
-    return [Reagent.from_graphql(node) for node in (data.get("reagents") or [])]
+    return [Reagent.from_graphql(node) for node in (listed(data, "reagents"))]
 
 
 def query_reagent_colors(*, transport: Optional[Transport] = None) -> List[ReagentColor]:
     data = _t(transport).graphql(REAGENT_COLORS_QUERY)
-    return [ReagentColor.from_graphql(node) for node in (data.get("reagentColors") or [])]
+    return [ReagentColor.from_graphql(node) for node in (listed(data, "reagentColors"))]
 
 
 def query_reagent_results(substance: str, *,
                           transport: Optional[Transport] = None) -> List[Dict[str, Any]]:
     data = _t(transport).graphql(REAGENT_RESULTS_QUERY, {"substance": substance})
-    return data.get("reagentResults") or []
+    return listed(data, "reagentResults")
 
 
 def list_wiki_pages(timeout: float = 30.0) -> List[str]:
@@ -423,18 +433,27 @@ def list_wiki_pages(timeout: float = 30.0) -> List[str]:
 
 
 def fetch_page_text(title: str, *, transport: Optional[Transport] = None) -> str:
-    """Fetch the rendered text of a wiki page via MediaWiki action=parse."""
+    """Fetch the rendered text of a wiki page via MediaWiki action=parse.
+
+    A page that does not exist gives ``""``; a failed request raises.
+    """
     session = _t(transport).session
     url = ("https://psychonautwiki.org/w/api.php?action=parse&prop=text&format=json"
            f"&page={title.replace(' ', '%20')}")
     r = session.get(url, timeout=30,
                     headers={"User-Agent": "tgbot/1.0 (research; harm-reduction dataset)"})
-    if r.status_code >= 400:
-        return ""
     try:
-        return _clean_html_text(r.json()["parse"]["text"]["*"])
-    except (KeyError, ValueError, TypeError):
-        return ""
+        r.raise_for_status()
+    except Exception as exc:
+        if is_missing(exc):
+            return ""
+        raise
+    data = r.json()
+    if "parse" not in data:
+        if data.get("error", {}).get("code") == "missingtitle":
+            return ""
+        raise RuntimeError(f"no text for {title!r}: {data.get('error')}")
+    return _clean_html_text(data["parse"]["text"]["*"])
 
 
 def _clean_html_text(html: str) -> str:

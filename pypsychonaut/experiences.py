@@ -32,7 +32,7 @@ from urllib.parse import unquote
 import time as _time
 
 from pypsychonaut._jsonl import mend_last_line
-from pypsychonaut._transport import Transport, default_transport
+from pypsychonaut._transport import CrawlIncomplete, Transport, default_transport, is_missing, listed
 
 BASE = "https://psychonautwiki.org"
 
@@ -62,11 +62,8 @@ def _gql_experiences_for_substance(substance: str, t: Transport,
       }
     }
     """
-    try:
-        data = t.graphql(QUERY, {"substance": substance, "limit": limit, "offset": offset})
-        return data.get("erowid") or []
-    except Exception:
-        return []
+    data = t.graphql(QUERY, {"substance": substance, "limit": limit, "offset": offset})
+    return listed(data, "erowid")
 
 
 def _row_from_gql(node: dict, substance: str) -> dict:
@@ -134,6 +131,9 @@ def iter_graphql_experiences(*, seen_ids: Optional[Set[str]] = None,
     If *substances* is given, use that list instead of fetching the live
     `Summary_index`. This lets the crawler run when the HTML index is blocked.
     *seen_ids* holds the keys that :func:`_report_key` gives.
+
+    Raises:
+        CrawlIncomplete: after the last report, when a request failed.
     """
     t = transport or default_transport()
     if seen_ids is None:
@@ -143,12 +143,23 @@ def iter_graphql_experiences(*, seen_ids: Optional[Set[str]] = None,
         substances = _get_substance_list(t)
     print(f"[pw_exp_gql] {len(substances)} substances to query")
     total = 0
+    failed: List[str] = []
+    error: Optional[Exception] = None
 
     for substance in substances:
+        if limit and total >= limit:
+            break
         page_size = 200
         offset = 0
         while True:
-            reports = _gql_experiences_for_substance(substance, t, limit=page_size, offset=offset)
+            try:
+                reports = _gql_experiences_for_substance(substance, t, limit=page_size,
+                                                         offset=offset)
+            except Exception as exc:
+                print(f"[pw_exp_gql] substance={substance} failed: {exc}")
+                failed.append(substance)
+                error = exc
+                break
             if not reports:
                 break
             for node in reports:
@@ -163,11 +174,14 @@ def iter_graphql_experiences(*, seen_ids: Optional[Set[str]] = None,
                 yield row
                 total += 1
                 if limit and total >= limit:
-                    return
-            if len(reports) < page_size:
+                    break
+            if len(reports) < page_size or (limit and total >= limit):
                 break
             offset += page_size
-        print(f"[pw_exp_gql] substance={substance} done (total={total})")
+        if substance not in failed:
+            print(f"[pw_exp_gql] substance={substance} done (total={total})")
+    if failed:
+        raise CrawlIncomplete(failed, error)
 
 
 # ── HTML trip reports ──────────────────────────────────────────────────────
@@ -185,21 +199,25 @@ def _discover_experience_urls(t: Transport) -> List[str]:
         if href and href not in seen:
             seen.add(href)
             urls.append(href)
+    if not urls:  # a block page answers with status 200 too
+        raise RuntimeError("the experience index lists no report: the page was not read")
     return urls
 
 
 def _parse_experience_page(path: str, t: Transport) -> Optional[dict]:
-    """Fetch and parse one PW-native experience report."""
+    """Fetch and parse one PW-native experience report; ``None`` if it is gone."""
     from bs4 import BeautifulSoup
     try:
         _throttle()
         html = t.get_html(f"{BASE}{path}")
-    except Exception:
-        return None
+    except Exception as exc:
+        if is_missing(exc):
+            return None
+        raise
     soup = BeautifulSoup(html, "html.parser")
     content = soup.select_one("#mw-content-text")
     if not content:
-        return None
+        raise RuntimeError(f"{path} is not a wiki page")
 
     title = unquote(path.split("/wiki/Experience:")[-1]).replace("_", " ")
     url = f"{BASE}{path}"
@@ -277,22 +295,37 @@ def iter_html_experiences(*, seen_urls: Optional[Set[str]] = None,
     urls = _discover_experience_urls(t)
     print(f"[pw_exp_html] {len(urls)} experience pages discovered")
     total = 0
+    failed: List[str] = []
+    error: Optional[Exception] = None
 
     for path in urls:
         if path in seen_urls:
             continue
         seen_urls.add(path)
-        row = _parse_experience_page(path, t)
+        try:
+            row = _parse_experience_page(path, t)
+        except Exception as exc:
+            print(f"[pw_exp_html] {path} failed: {exc}")
+            failed.append(path)
+            error = exc
+            continue
         if row:
             yield row
             total += 1
             if limit and total >= limit:
                 break
+    if failed:
+        raise CrawlIncomplete(failed, error)
 
 
 def export_jsonl(path: str, *, strategy: str = "both", delay: float = 1.5,
                  substances: Optional[List[str]] = None,
                  limit: int = 0) -> int:
+    """Append reports to ``path`` and return the number of rows written.
+
+    Raises:
+        CrawlIncomplete: at the end, when a request failed.
+    """
     global _min_delay
     _min_delay = delay
     t = Transport()
@@ -323,14 +356,23 @@ def export_jsonl(path: str, *, strategy: str = "both", delay: float = 1.5,
             fh.flush()
             count += 1
 
+        parts = []
         if strategy in ("both", "graphql"):
-            for row in iter_graphql_experiences(seen_ids=seen_reports, transport=t,
-                                                substances=substances, limit=limit):
-                _write(row)
+            parts.append(iter_graphql_experiences(seen_ids=seen_reports, transport=t,
+                                                  substances=substances, limit=limit))
         if strategy in ("both", "html"):
-            for row in iter_html_experiences(seen_urls=seen_urls, transport=t, limit=limit):
-                _write(row)
+            parts.append(iter_html_experiences(seen_urls=seen_urls, transport=t, limit=limit))
+        incomplete = []
+        for part in parts:
+            try:
+                for row in part:
+                    _write(row)
+            except CrawlIncomplete as exc:
+                incomplete.append(exc)
 
+    if incomplete:
+        raise CrawlIncomplete([name for exc in incomplete for name in exc.failed],
+                              incomplete[-1].error)
     return count
 
 

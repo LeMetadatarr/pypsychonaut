@@ -15,10 +15,11 @@ from pypsychonaut.wiki import (
     query_reagent_colors, query_reagent_results,
     fetch_page_text,
 )
-from pypsychonaut._transport import Transport
+from pypsychonaut._transport import Transport, CrawlIncomplete
 from pypsychonaut.version import __version__
 
 __all__ = [
+    "CrawlIncomplete",
     "Substance", "Roa", "RoaTypes", "Dose", "Duration", "Range",
     "Effect", "SubstanceClass", "Tolerance",
     "SubstanceImage", "SubstanceInteraction",

@@ -51,7 +51,7 @@ class _Session:
 
     def get(self, url, **kwargs):
         assert "action=parse" in url
-        return types.SimpleNamespace(status_code=200, json=lambda: {
+        return types.SimpleNamespace(status_code=200, raise_for_status=lambda: None, json=lambda: {
             "parse": {"text": {"*": "<p>LSD is a lysergamide</p>"}}})
 
 
@@ -87,7 +87,8 @@ def test_example_runs(offline, monkeypatch, capsys, name):
 @pytest.mark.parametrize("name", sorted(set(EXPECTED) - {"05_transport.py"}))  # 05 asks for no data
 def test_the_check_of_each_example_notices_empty_data(offline, monkeypatch, capsys, name):
     empty = types.SimpleNamespace(get=lambda url, **kwargs: types.SimpleNamespace(
-        status_code=200, json=lambda: {"parse": {"text": {"*": ""}}}))
+        status_code=200, raise_for_status=lambda: None,
+        json=lambda: {"parse": {"text": {"*": ""}}}))
     monkeypatch.setattr(Transport, "session", empty)
     monkeypatch.setattr(Transport, "get_html", lambda self, path, **params: "<html></html>")
     monkeypatch.setattr(Transport, "graphql", lambda self, query, variables=None: {})
@@ -95,6 +96,7 @@ def test_the_check_of_each_example_notices_empty_data(offline, monkeypatch, caps
         discover=lambda url, timeout: types.SimpleNamespace(urls=[])))
     try:
         out = _run(name, capsys)
-    except IndexError:  # example 02 takes the first substance
+    # example 02 takes the first substance; an empty Summary_index raises
+    except (IndexError, RuntimeError):
         return
     assert [text for text in EXPECTED[name] if text in out] == []
