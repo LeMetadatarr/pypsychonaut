@@ -19,7 +19,7 @@ print(dataset.build_corpus("corpus", limit=5, delay=1.0))
 
 `build_corpus(out_dir, *, names=None, limit=None, delay=1.0, overwrite=False, transport=None)` writes one file for each substance. The header of a file has `name`, `url`, `chemical_class`, `psychoactive_class`, `routes` and `effects`. The text has dose and duration tables for each route, tolerance, effects and the source address. The files hold no interactions, toxicity or addiction data.
 
-It returns `written`, `skipped`, `missing`, `failed` and `total`. `missing` counts the names that the API does not know. `failed` lists the names whose request failed. A later run asks for them again. A run skips a file that exists, and a file appears only when it is complete. `dump_substance(name, out_dir)` writes one file.
+It returns `written`, `skipped`, `missing`, `failed` and `total`. `missing` counts the names that the API does not know. `failed` lists the names whose request failed. A later run asks for them again. A run skips a file that exists, and a file appears only when it is complete. So a corpus of an older version keeps its text, such as "3.0 mg" for a range with one end, until you build it with `overwrite=True`. `dump_substance(name, out_dir)` writes one file.
 
 ## Effects and experience reports
 
