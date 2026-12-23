@@ -4,7 +4,7 @@ import json
 import os
 
 from pypsychonaut import dataset
-from pypsychonaut.types import Substance
+from pypsychonaut.types import Range, Substance
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -69,3 +69,28 @@ def test_build_corpus_sample(tmp_path, monkeypatch):
     summary2 = dataset.build_corpus(str(tmp_path),
                                     names=["LSD", "MDMA", "Ketamine"], delay=0)
     assert summary2["skipped"] == 3 and summary2["written"] == 0
+
+
+def test_a_dose_row_has_its_unit_once():
+    md = dataset.substance_to_markdown(_substance())
+    for row in ("| Threshold | 15.0 µg |", "| Light | 15.0-75.0 µg |", "| Common | 75.0-150.0 µg |",
+                "| Strong | 150.0-300.0 µg |", "| Heavy | 300.0 µg |"):
+        assert row in md
+
+
+def test_a_range_with_one_end_says_which():
+    sub = _substance()
+    dose = sub.roas[0].dose
+    dose.light.min = None
+    dose.common.max = None
+    sub.roas[0].duration.total.min = None
+    md = dataset.substance_to_markdown(sub)
+    assert "| Light | up to 75.0 µg |" in md
+    assert "| Common | from 75.0 µg |" in md
+    assert "| Total | up to 12.0 hours |" in md
+
+
+def test_a_dose_built_by_hand_gets_the_unit_of_the_dose():
+    sub = _substance()
+    sub.roas[0].dose.common = Range(min=75.0)
+    assert "| Common | from 75.0 µg |" in dataset.substance_to_markdown(sub)
