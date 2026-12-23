@@ -9,7 +9,7 @@ description = "Typed Python client for PsychonautWiki (psychonautwiki.org)"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "JarbasAi", email = "jarbasai@mailfence.com" }]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = ["requests>=2.28", "beautifulsoup4>=4.11", "unblock_requests"]
 keywords = ["psychonautwiki", "harm-reduction", "drugs", "scraper", "graphql", "metadata"]
 classifiers = [
@@ -21,12 +21,13 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+anon = ["anon_requests"]
 stealth = ["curl-cffi"]
 test = ["pytest"]
 
 [project.urls]
-Homepage = "https://github.com/TigreGotico/pypsychonaut"
-Repository = "https://github.com/TigreGotico/pypsychonaut"
+Homepage = "https://github.com/LeMetadatarr/pypsychonaut"
+Repository = "https://github.com/LeMetadatarr/pypsychonaut"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -34,3 +35,10 @@ include = ["pypsychonaut*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pypsychonaut.version.__version__"}
+
+[tool.pytest.ini_options]
+# Live tests are off by default. Run them with: pytest -m live
+addopts = "-m 'not live'"
+markers = [
+    "live: tests that hit the live PsychonautWiki API (deselected by default with -m 'not live')",
+]
