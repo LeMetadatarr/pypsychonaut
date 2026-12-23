@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1a1](https://github.com/LeMetadatarr/pypsychonaut/tree/1.0.1a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/1.0.0a1...1.0.1a1)
+
+**Merged pull requests:**
+
+- fix: report a failed request instead of a missing entry [\#23](https://github.com/LeMetadatarr/pypsychonaut/pull/23) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.0a1](https://github.com/LeMetadatarr/pypsychonaut/tree/1.0.0a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/0.1.4a2...1.0.0a1)
