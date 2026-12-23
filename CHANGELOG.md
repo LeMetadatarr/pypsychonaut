@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.3a1](https://github.com/LeMetadatarr/pypsychonaut/tree/1.0.3a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/1.0.2a1...1.0.3a1)
+
+**Merged pull requests:**
+
+- fix: say that a unit is not given, and give bioavailability in percent [\#30](https://github.com/LeMetadatarr/pypsychonaut/pull/30) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.2a1](https://github.com/LeMetadatarr/pypsychonaut/tree/1.0.2a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/1.0.1a2...1.0.2a1)
