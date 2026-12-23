@@ -2,7 +2,7 @@
 import json
 import os
 
-from pypsychonaut.types import Substance
+from pypsychonaut.types import Dose, Substance
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -41,6 +41,21 @@ def test_effects_and_to_dict():
     d = s.to_dict()
     assert d["name"] == "LSD"
     assert d["class"]["psychoactive"] == ["Psychedelic"]
-    assert d["roas"][0]["dose"]["common"] == {"min": 75.0, "max": 150.0}
+    assert d["roas"][0]["dose"]["common"] == {"min": 75.0, "max": 150.0, "units": "µg"}
     # round-trips through json
     assert json.loads(json.dumps(d))["name"] == "LSD"
+
+
+def test_each_range_of_a_dose_has_its_units():
+    assert Substance.from_graphql(_node()).roas[0].dose.to_dict() == {
+        "units": "µg", "threshold": 15.0, "heavy": 300.0,
+        "light": {"min": 15.0, "max": 75.0, "units": "µg"},
+        "common": {"min": 75.0, "max": 150.0, "units": "µg"},
+        "strong": {"min": 150.0, "max": 300.0, "units": "µg"},
+    }
+
+
+def test_a_range_with_its_own_units_keeps_them():
+    dose = Dose.from_graphql({"units": "mg", "light": {"min": 1, "max": 2, "units": "g"},
+                              "common": {"min": None, "max": None}})
+    assert dose.light.units == "g" and dose.common.to_dict() == {}
