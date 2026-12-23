@@ -54,7 +54,7 @@ for category, entries in list(index.items())[:2]:
 
 ### `search_psychonaut_wiki(substance: str, *, resolve_name: bool = True) -> List[Substance]`
 
-Queries the PsychonautWiki GraphQL API (`api.psychonautwiki.org`) for structured data on a substance. When `resolve_name=True` (default), free-text and slang are normalised first (e.g. `"ecstasy"` → `"MDMA"`).
+Queries the PsychonautWiki GraphQL API (`api.psychonautwiki.org`) for structured data on a substance. When `resolve_name=True` (default), the whole query must name one substance (e.g. `"ecstasy"` → `"MDMA"`). The result has `.status`, `.query` (the name that was looked up), `.word` (the word that led to it) and `.candidates`. **Tell the user which substance was looked up and from which word.** When `.status` is `"ambiguous"` or `"no_match"`, nothing was looked up: ask which substance is meant. An empty result never means that something is safe.
 
 ```python
 import pypsychonaut as pw
@@ -91,17 +91,18 @@ Each `Roa` carries:
 
 ### `extract_substance_name(sentence: str) -> str | False`
 
-Resolves a free-text phrase to a canonical substance name using a built-in slang lexicon plus the live substance list. Returns the canonical name or `False` when nothing matches.
+Resolves a substance name or slang word to the canonical name. The **whole** text must be the name; only an amount such as `"2 g of"` may stand before or after it. Returns `False` for anything else, and for an ambiguous word. `match_substance` gives the status and candidates.
 
 ```python
 import pypsychonaut as pw
 
-pw.extract_substance_name("took some acid last night")  # 'LSD'
-pw.extract_substance_name("molly makes me happy")       # 'MDMA'
-pw.extract_substance_name("cup of coffee")              # False
+pw.extract_substance_name("1 tab of acid")          # 'LSD'
+pw.extract_substance_name("molly")                  # 'MDMA'
+pw.extract_substance_name("not acid, but MDMA")     # False
+pw.match_substance("speed").candidates              # two substances
 ```
 
-**Use before `search_psychonaut_wiki`** when input comes from free speech or casual text.
+**Pass the substance name, not the user's sentence.** `names_in_text` lists the names that occur in a sentence, as candidates to ask the user about; it is not a match, and it can name what the sentence negates.
 
 ---
 

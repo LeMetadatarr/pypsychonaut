@@ -6,7 +6,8 @@ parsers are independent of how the HTML was fetched (see :mod:`_transport`).
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
+from urllib.parse import unquote
 
 from bs4 import BeautifulSoup
 
@@ -36,6 +37,17 @@ def parse_substance_list(html: str) -> List[str]:
             for anchor in anchors[i:]:
                 substances.append(_clean(anchor.getText()))
     return substances
+
+
+def parse_page_links(html: str) -> List[Tuple[str, str]]:
+    """``(link text, page title)`` for each wiki link of the ``Summary_index`` page."""
+    links = []
+    for anchor in BeautifulSoup(html, "html.parser").find_all("a"):
+        href = anchor.get("href") or ""
+        if href.startswith("/wiki/"):
+            title = unquote(href[len("/wiki/"):]).replace("_", " ")
+            links.append((_clean(anchor.getText()), title.removesuffix("/Summary")))
+    return links
 
 
 def parse_substance_index(html: str) -> Dict[str, Any]:

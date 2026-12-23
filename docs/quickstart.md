@@ -28,12 +28,20 @@ for roa in s.roas:
 ## Slang normalisation
 
 ```python
-pw.extract_substance_name("took some acid last night")   # 'LSD'
+pw.extract_substance_name("1 tab of acid")              # 'LSD'
 pw.search_psychonaut_wiki("ecstasy")                      # resolves to MDMA
 ```
 
-`search_psychonaut_wiki` runs the query through `extract_substance_name`
-first. Pass `resolve_name=False` to skip this step and query verbatim.
+`search_psychonaut_wiki` matches the whole query: a name or a slang word, with
+an optional amount such as `"2 g of"`. When the number can also be part of a
+name, as in `"2C-T 7 pills"`, the status is `ambiguous`. A slang word takes no
+amount in litres or kilograms. `search` drops an answer for another substance
+than the one asked for, and the status is `no_match`. An answer under the title
+of the page that the index links the name to is the same substance: `PCP` for
+`Phencyclidine`. A sentence gives no match, asks the API for nothing and returns
+an empty result; read `status` and `candidates`. An empty result never means
+that something is safe. `query` and `word` say what was looked up and why.
+Pass `resolve_name=False` to skip this step and query verbatim.
 
 ## High-level client
 

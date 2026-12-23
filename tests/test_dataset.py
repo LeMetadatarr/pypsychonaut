@@ -1,4 +1,5 @@
 """Markdown corpus rendering + resumable dump (offline via fixture)."""
+import dataclasses
 import json
 import os
 
@@ -58,7 +59,7 @@ def test_dump_substance_resumable(tmp_path, monkeypatch):
 def test_build_corpus_sample(tmp_path, monkeypatch):
     sub = _substance()
     monkeypatch.setattr(dataset, "search_psychonaut_wiki",
-                        lambda name, **k: [sub])
+                        lambda name, **k: [dataclasses.replace(sub, name=name)])
     summary = dataset.build_corpus(str(tmp_path),
                                    names=["LSD", "MDMA", "Ketamine"],
                                    delay=0)

@@ -13,12 +13,12 @@ def test_slang_mapping_is_populated():
 
 def test_extract_via_slang_case_matches_list():
     # "acid" → "lsd" via slang, then case-matched to "LSD" in the list
-    assert extract_substance_name("took some acid last night",
+    assert extract_substance_name("1 tab of acid",
                                   substance_list=SUBSTANCES) == "LSD"
 
 
 def test_extract_direct_substance_token():
-    assert extract_substance_name("i tried ketamine once",
+    assert extract_substance_name("ketamine 100 mg",
                                   substance_list=SUBSTANCES) == "Ketamine"
 
 

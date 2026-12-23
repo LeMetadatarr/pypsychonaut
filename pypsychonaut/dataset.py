@@ -22,7 +22,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from pypsychonaut._transport import Transport, default_transport
 from pypsychonaut.types import Range, Roa, Substance
-from pypsychonaut.wiki import get_substance_list, search_psychonaut_wiki
+from pypsychonaut.wiki import _asked_names, get_substance_list, search_psychonaut_wiki
 
 
 def _slug(name: str) -> str:
@@ -156,12 +156,15 @@ def dump_substance(name: str, out_dir: str, *,
     if os.path.exists(path) and not overwrite:
         return path
     subs = search_psychonaut_wiki(name, resolve_name=False, transport=transport)
-    if not subs:
+    # the API searches loosely: never file another substance under this name
+    asked = _asked_names(name, [s.name for s in subs], transport or default_transport())
+    found = next((s for s in subs if s.name in asked), None)
+    if found is None:
         return None
     os.makedirs(out_dir, exist_ok=True)
     # a file that exists is skipped later, so it appears only when it is whole
     with open(path + ".part", "w", encoding="utf-8") as fh:
-        fh.write(substance_to_markdown(subs[0]))
+        fh.write(substance_to_markdown(found))
         fh.flush()
         os.fsync(fh.fileno())
     os.replace(path + ".part", path)

@@ -257,3 +257,19 @@ def test_a_stop_while_a_corpus_file_is_written_leaves_no_file(monkeypatch, tmp_p
     summary = dataset.build_corpus(str(tmp_path), names=["LSD"], delay=0, transport=site)
     assert summary["written"] == 1
     assert (tmp_path / "lsd.md").read_text().startswith("---\n")
+
+
+def test_an_unreadable_index_does_not_make_a_substance_missing(tmp_path):
+    # "PCP" is not "Phencyclidine", so only the index can say that it is
+    class Site:
+        def graphql(self, query, variables):
+            return {"substances": [{"name": "PCP"}]}
+
+        def get_html(self, path):
+            return BLOCK.text
+
+    with pytest.raises(RuntimeError, match="was not read"):
+        dataset.dump_substance("Phencyclidine", str(tmp_path), transport=Site())
+    summary = dataset.build_corpus(str(tmp_path), names=["Phencyclidine"], delay=0, transport=Site())
+    assert (summary["missing"], summary["failed"]) == (0, ["Phencyclidine"])
+    assert list(tmp_path.iterdir()) == []
