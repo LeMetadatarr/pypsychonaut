@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0a1](https://github.com/LeMetadatarr/pypsychonaut/tree/1.0.0a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/0.1.4a2...1.0.0a1)
+
+**Breaking changes:**
+
+- fix!: match a substance only from the whole query [\#21](https://github.com/LeMetadatarr/pypsychonaut/pull/21) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.4a2](https://github.com/LeMetadatarr/pypsychonaut/tree/0.1.4a2) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/0.1.4a1...0.1.4a2)
