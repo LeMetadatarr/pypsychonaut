@@ -1,106 +1,83 @@
 # pypsychonaut
+<!-- agent-hint
+covers: what the package does, install, one example, links
+source: pypsychonaut/__init__.py, pypsychonaut/wiki.py, pyproject.toml
+generated: no
+verify: python ../.github/scripts/check_examples.py
+see: docs/index.md
+-->
 
-Typed Python client for [PsychonautWiki](https://psychonautwiki.org), a wiki
-that catalogues psychoactive substances: their routes of administration, dose
-brackets, duration time-courses, classes, tolerance, and subjective effects.
-The catalogue is a source of substance names, aliases, and structured
-entity data useful for building ASR and NER training sets.
+pypsychonaut reads [PsychonautWiki](https://psychonautwiki.org), a wiki on psychoactive substances. It gives the list of substances from the wiki, and doses, durations, effects and reagent tests from the GraphQL API of the wiki. It matches a name or a street word to a substance, and writes a corpus of Markdown files.
 
-The client talks to two surfaces behind clean dataclasses:
-
-- the wiki's **`Summary_index`** HTML page, the substance catalogue;
-- the official **GraphQL API** (`api.psychonautwiki.org`), for structured
-  dose, duration, and effect data.
-
-It also ships a **slang lexicon** (street name to canonical substance) and a
-**markdown corpus dumper** that writes one file per substance. The lexicon and
-corpus are useful as a substance-name gazetteer and entity dataset for NER and
-ASR training.
+An empty result never means that something is safe. Use it for harm reduction and research.
 
 ## Install
 
+Python 3.11 or later. The package is not on PyPI.
+
 ```bash
-pip install pypsychonaut
-pip install pypsychonaut[stealth]   # adds curl-cffi, recommended (see below)
-pip install pypsychonaut[test]      # adds pytest
+git clone https://github.com/LeMetadatarr/pypsychonaut
+cd pypsychonaut
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow ".[stealth]"
 ```
 
-> **Cloudflare:** the wiki HTML pages can sit behind a Cloudflare bot check.
-> The client defaults to `curl_cffi` Chrome TLS impersonation (the `stealth`
-> extra), with FlareSolverr and Internet Archive fallbacks available, all
-> through `unblock_requests`. The GraphQL API is a plain JSON endpoint and
-> needs no bypass. See [docs/advanced.md](docs/advanced.md).
+The extra `stealth` adds `curl_cffi`. Cloudflare can check the wiki pages.
 
-## 30-second tour
+## Use
+
+This code sends requests to PsychonautWiki.
+
+```py
+import pypsychonaut as pw
+
+result = pw.search_psychonaut_wiki("ecstasy")
+print(result.status, result.query)
+for substance in result:
+    for route in substance.roas:
+        if route.dose and route.dose.common:
+            common = route.dose.common
+            print(route.name, common.min, "to", common.max, route.dose.units)
+```
+
+## Without the network
+
+With your own list of substances, the match sends nothing.
 
 ```python
 import pypsychonaut as pw
 
-# The substance catalogue (scraped from the wiki index)
-names = pw.get_substance_list()
-print(len(names), names[:5])
+names = ["Cannabis", "Caffeine", "Amphetamine", "Methamphetamine"]
 
-# Structured data from the GraphQL API
-s = pw.search_psychonaut_wiki("LSD")[0]
-print(s.substance_class.psychoactive)              # ['Psychedelic']
-for roa in s.roas:
-    print(roa.name, roa.dose.common.to_dict() if roa.dose else None)
+found = pw.match_substance("2 g of weed", substance_list=names)
+print(found.status, found.name, found.word)
 
-# Slang normalisation before querying
-pw.extract_substance_name("1 tab of acid")              # 'LSD'
-pw.search_psychonaut_wiki("ecstasy")                      # resolves to MDMA
+found = pw.match_substance("speed", substance_list=names)
+print(found.status, found.candidates)
 ```
 
-## What you can fetch
-
-| Function | Returns | Source |
-|---|---|---|
-| `get_substance_list()` | `List[str]` | `Summary_index` HTML |
-| `get_substance_index()` | nested `dict` | `Summary_index` HTML |
-| `search_psychonaut_wiki("LSD")` | `List[Substance]` | GraphQL API |
-| `extract_substance_name(text)` | `str` / `False` | slang lexicon + list |
-
-A `Substance` carries `roas: List[Roa]` (each with `Dose`, `Duration`, and
-bioavailability), plus `substance_class`, `tolerance`, and `effects`.
-
-## Markdown corpus
-
-```python
-from pypsychonaut import dataset
-dataset.build_corpus("corpus", limit=5, delay=1.0)   # one .md per substance
+```text
+match Cannabis weed
+ambiguous ('Amphetamine', 'Methamphetamine')
 ```
-
-The dumper is resumable and polite. Each file has front-matter (class, common
-names, ROAs) and a body (dose/duration tables, effects). It is a source
-document set for entity extraction and retrieval tasks. See
-[docs/dataset.md](docs/dataset.md).
 
 ## Documentation
 
-- [docs/quickstart.md](docs/quickstart.md), the essentials
-- [docs/api.md](docs/api.md), every function and model field
-- [docs/advanced.md](docs/advanced.md), transport, Cloudflare, and GraphQL
-- [docs/dataset.md](docs/dataset.md), datasets this client produces and the
-  ML tasks they serve
+| Page | Content |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order |
+| [Quickstart](docs/quickstart.md) | List, search, match |
+| [Reference](docs/api.md) | Functions and models |
+| [Transport](docs/advanced.md) | Modes and settings |
+| [Datasets](docs/dataset.md) | Corpus and exporters |
 
-Runnable, numbered scripts live in [examples/](examples/).
+[`examples/`](examples/) has numbered scripts.
 
-## Testing
+## Terms
 
-```bash
-pytest                  # offline unit + fixture tests (no network)
-pytest -m live          # smoke tests against the live GraphQL API
-```
+You are responsible for the terms of PsychonautWiki.
 
-Live tests are deselected by default and need a network connection.
+## Licence
 
-## Related projects
-
-- [LeMetadatarr/pyerowid](https://github.com/LeMetadatarr/pyerowid), a sibling
-  client for Erowid's experience-report archive
-- [LeMetadatarr/pytripsit](https://github.com/LeMetadatarr/pytripsit), a
-  sibling client for TripSit's substance data
-
-## License
-
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0.
