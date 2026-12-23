@@ -48,6 +48,8 @@ for category, entries in list(index.items())[:2]:
 
 **Returns:** `Dict[str, Any]` — category → substance → wiki URL.
 
+**Raises:** `RuntimeError` when the page holds no substance, as a block page does.
+
 ---
 
 ### `search_psychonaut_wiki(substance: str, *, resolve_name: bool = True) -> List[Substance]`

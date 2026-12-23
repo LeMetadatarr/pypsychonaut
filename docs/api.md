@@ -16,6 +16,9 @@
 | `list_wiki_pages(timeout=30.0)` | `List[str]` | sitemap (requires a clone of [sitemapper](https://github.com/LeMetadatarr/sitemapper); the PyPI package of that name is a different project) |
 | `fetch_page_text(title, *, transport=None)` | `str` | MediaWiki `action=parse` |
 
+`get_substance_list` and `get_substance_index` raise `RuntimeError` when the
+page holds no substance, as a block page does.
+
 Each function takes an optional `transport: Transport`. The module-level
 functions use a shared, environment-driven default transport when the caller
 gives none.

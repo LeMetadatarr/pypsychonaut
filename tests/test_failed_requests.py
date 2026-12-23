@@ -212,6 +212,12 @@ def test_a_blocked_index_raises(monkeypatch, tmp_path, export):
         export(str(tmp_path / "x.jsonl"))
 
 
+@pytest.mark.parametrize("function", [wiki.get_substance_list, wiki.get_substance_index])
+def test_a_block_page_is_not_an_empty_index(function):
+    with pytest.raises(RuntimeError, match="was not read"):
+        function(transport=_Site(lambda url, data: BLOCK))
+
+
 @pytest.mark.parametrize("data", [{}, {"erowid": None}, {"erowid": {}}])
 def test_an_answer_of_another_shape_is_a_failure(tmp_path, data):
     with pytest.raises(CrawlIncomplete):

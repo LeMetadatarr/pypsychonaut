@@ -160,7 +160,10 @@ def get_substance_list(*, transport: Optional[Transport] = None) -> List[str]:
 
 
 def get_substance_index(*, transport: Optional[Transport] = None) -> Dict[str, Any]:
-    return parse_substance_index(_t(transport).get_html(SUMMARY_INDEX))
+    html = _t(transport).get_html(SUMMARY_INDEX)
+    if not parse_substance_list(html):
+        raise RuntimeError("Summary_index has no substance: the page was not read")
+    return parse_substance_index(html)
 
 
 def extract_substance_name(sentence: str, *,
