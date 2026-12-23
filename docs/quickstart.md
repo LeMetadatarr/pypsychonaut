@@ -1,70 +1,43 @@
 # Quickstart
+<!-- agent-hint
+covers: list, search, match
+source: pypsychonaut/wiki.py
+generated: no
+verify: python ../.github/scripts/check_examples.py
+see: api.md
+-->
 
-```bash
-pip install pypsychonaut
-pip install pypsychonaut[stealth]   # adds curl-cffi, recommended (Cloudflare)
-pip install pypsychonaut[test]      # adds pytest
-```
+All calls on this page send requests to PsychonautWiki.
 
-## The substance catalogue (wiki HTML)
-
-```python
+```py
 import pypsychonaut as pw
 
-names = pw.get_substance_list()        # flat list from Summary_index
-index = pw.get_substance_index()       # nested category -> substance -> url
+names = pw.get_substance_list()      # from the Summary_index page
+index = pw.get_substance_index()     # nested by category, with addresses
+
+result = pw.search_psychonaut_wiki("LSD")
+pw.extract_substance_name("1 tab of acid")
+
+client = pw.PsychonautWiki()         # keeps the substance list
+client.search("molly")
 ```
 
-## Structured data (GraphQL API)
+## How a query is matched
 
-```python
-subs = pw.search_psychonaut_wiki("LSD")
-s = subs[0]
-print(s.substance_class.psychoactive)   # ['Psychedelic']
-for roa in s.roas:
-    print(roa.name, roa.dose.common.to_dict() if roa.dose else None)
-```
+The whole query must be a name or a street word. One amount at the start or the end is set aside, such as `"2 g of"`. Case, accents, spaces and hyphens do not count. A text with another word gives `no_match`.
 
-## Slang normalisation
+The `status` of a result is one of these.
 
-```python
-pw.extract_substance_name("1 tab of acid")              # 'LSD'
-pw.search_psychonaut_wiki("ecstasy")                      # resolves to MDMA
-```
+| Status | Meaning |
+| :--- | :--- |
+| `match` | one substance |
+| `ambiguous` | several substances, in `candidates`. A street word of one letter is always ambiguous |
+| `no_match` | nothing. The API is not asked, or its answer was for another substance |
+| `unresolved` | `resolve_name=False`: the text went to the API as it is |
 
-`search_psychonaut_wiki` matches the whole query: a name or a slang word, with
-an optional amount such as `"2 g of"`. When the number can also be part of a
-name, as in `"2C-T 7 pills"`, the status is `ambiguous`. A slang word takes no
-amount in litres or kilograms. `search` drops an answer for another substance
-than the one asked for, and the status is `no_match`. An answer under the title
-of the page that the index links the name to is the same substance: `PCP` for
-`Phencyclidine`. A sentence gives no match, asks the API for nothing and returns
-an empty result; read `status` and `candidates`. An empty result never means
-that something is safe. `query` and `word` say what was looked up and why.
-Pass `resolve_name=False` to skip this step and query verbatim.
+An amount in litres or kilograms is set aside only before the name of a substance, not before a street word. `"2C-T 7 pills"` is ambiguous, because the number can belong to the name. An answer under the title of the page that the index links the name to is the same substance, such as `PCP` for `Phencyclidine`. `query` and `word` say what was looked up.
 
-## High-level client
-
-```python
-client = pw.PsychonautWiki()           # caches the substance list
-client.search("molly")                 # MDMA
-```
-
-## Transport
-
-PsychonautWiki's wiki pages can sit behind Cloudflare, but the GraphQL API does not.
-Both route through `unblock_requests.CloudflareSession`.
-Configure transport with kwargs or `PYPSYCHONAUT_*` env vars.
-See [advanced.md](advanced.md).
-
-## Build a corpus
-
-```python
-from pypsychonaut import dataset
-dataset.build_corpus("corpus", limit=5, delay=1.0)   # one markdown file per substance
-```
-
-See [dataset.md](dataset.md).
+`names_in_text(sentence)` lists the names that occur in a longer text. It is for review: a name in a text can be negated or mean another thing. No search uses it.
 
 ---
-[Home](../README.md) · [API reference →](api.md)
+[← Prev](index.md) · [Home](index.md) · [Next →](api.md)
