@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2a1](https://github.com/LeMetadatarr/pypsychonaut/tree/1.0.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/1.0.1a2...1.0.2a1)
+
+**Merged pull requests:**
+
+- fix: give the ranges of a dose their unit, and name a one-sided range [\#28](https://github.com/LeMetadatarr/pypsychonaut/pull/28) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.1a2](https://github.com/LeMetadatarr/pypsychonaut/tree/1.0.1a2) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/pypsychonaut/compare/1.0.1a1...1.0.1a2)
